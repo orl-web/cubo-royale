@@ -2,6 +2,8 @@
 
 Battle royale a turni in 3D con le mosse degli scacchi sulla superficie di un cubo cavo 5×5 che ruota a strati come un cubo magico. Stesse dinamiche di Catapulta ad anello (Chess-royale): un gruppo gioca fuori dal cubo, l'altro dentro, e a ogni turno si scambiano. Si gioca nel browser, senza installare nulla.
 
+**Gioca:** https://orl-web.github.io/cubo-royale/
+
 ## Online
 
 - **Crea stanza online:** ricevi un codice di 4 lettere e un link da mandare agli amici. Chi crea la stanza fa da host: tieni aperta la scheda finché la partita non finisce.
