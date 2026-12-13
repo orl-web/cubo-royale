@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cubo Royale</title>
-<meta name="claude:search" content="Prototipo giocabile in 3D di un battle royale a turni con le mosse degli scacchi sulla superficie di un cubo cavo 5x5 che ruota a strati come un cubo magico. Un gruppo gioca fuori, l'altro dentro; a ogni turno uno strato gira portandosi dietro pezzi e bombe, poi tutti attraversano la parete. Le mosse continuano oltre gli spigoli sulle facce vicine. Ogni eliminazione fa salire di grado fino al Re.">
+<meta name="claude:search" content="Prototipo giocabile in 3D di un battle royale a turni con le mosse degli scacchi sulla superficie di un cubo cavo 5x5 che ruota a strati come un cubo magico. Un gruppo gioca fuori, l'altro dentro; a ogni turno uno strato gira portandosi dietro pezzi e bombe, poi tutti attraversano la parete. C'è anche una versione in cui si gioca solo fuori, tutti sulla stessa superficie. Le mosse continuano oltre gli spigoli sulle facce vicine. Ogni eliminazione fa salire di grado fino al Re.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -85,6 +85,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
 .seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700}
 .seg button[aria-checked=true]{background:var(--ink);color:#10132a}
+.seg button:disabled{cursor:default}
+.seg button:disabled[aria-checked=false]{opacity:.45}
 #viewNote{font-size:13px}
 #fade{position:fixed;inset:0;z-index:1;background:#0a0c1c;opacity:0;pointer-events:none}
 @media(max-width:700px){
@@ -127,7 +129,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="ov" id="lobbyOv">
   <div class="card">
     <h2>Cubo Royale</h2>
-    <p>Battle royale con le mosse degli scacchi sulla superficie di un cubo che gira a strati. Un gruppo gioca fuori, l'altro dentro.</p>
+    <p>Battle royale con le mosse degli scacchi sulla superficie di un cubo che gira a strati.</p>
     <div class="lob" id="lobMenu">
       <label class="fld">Il tuo nome<input id="inName" maxlength="12" autocomplete="nickname" placeholder="Giocatore"></label>
       <div class="row"><button id="bSolo">Gioca da solo</button><button class="alt" id="bHost">Crea stanza online</button></div>
@@ -141,6 +143,18 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="row"><button id="bStart">Inizia la partita</button><button class="alt" id="bCopy">Copia il link</button><button class="alt" id="bLeave">Esci</button></div>
     </div>
     <div class="lob">
+      <div class="fld">Partita
+        <div class="seg" id="gameSeg" role="radiogroup" aria-label="Partita">
+          <button role="radio" data-v="both" aria-checked="true">Fuori e dentro</button>
+          <button role="radio" data-v="out" aria-checked="false">Solo fuori</button>
+        </div>
+      </div>
+      <div class="fld">Scontri
+        <div class="seg" id="atkSeg" role="radiogroup" aria-label="Scontri">
+          <button role="radio" data-v="rank" aria-checked="true">Vince il grado</button>
+          <button role="radio" data-v="atk" aria-checked="false">Chi attacca mangia</button>
+        </div>
+      </div>
       <div class="fld">Visuale
         <div class="seg" id="viewSeg" role="radiogroup" aria-label="Visuale">
           <button role="radio" data-v="free" aria-checked="true">Cubo intero</button>
@@ -161,7 +175,9 @@ button{font:inherit;color:inherit;cursor:pointer}
       <ul class="rules">
         <li>Tutti agiscono insieme, a tempo: <b>muovi</b> con le mosse degli scacchi o <b>piazza una bomba</b> dove potresti arrivare. Le mosse <b>passano oltre gli spigoli</b> sulle facce vicine: Torre, Alfiere e Regina possono fare il giro del cubo.</li>
         <li>A fine turno <b>ruota lo strato giallo</b>, come in un cubo magico: pezzi e bombe sopra girano con lui.</li>
-        <li>Poi tutti <b>attraversano la parete</b>: chi è fuori va dentro e viceversa. Chi sta sulla stessa casella dall'altro lato si scontra nella parete.</li>
+        <li id="wallRule">Poi tutti <b>attraversano la parete</b>: chi è fuori va dentro e viceversa. Chi sta sulla stessa casella dall'altro lato si scontra nella parete.</li>
+        <li id="atkRule" hidden><b>Chi attacca mangia:</b> se arrivi su un pezzo rimasto fermo (anche perché ha piazzato una bomba) lo mangi, qualunque sia il suo grado. Se arrivate insieme, vale il grado.</li>
+        <li id="outRule" hidden>Si gioca <b>solo fuori</b>: niente parete da attraversare, siete tutti sulla stessa superficie e vi vedete tutti.</li>
         <li>Due pezzi sulla stessa casella: vince il grado più alto; a pari grado, morra cinese. Ogni eliminazione ti fa salire: Pedone, Cavallo, Alfiere, Torre, Regina, Re. Il Re resiste alle bombe e muove e piazza nello stesso turno.</li>
         <li id="viewRule" hidden><b>Visuale dall'alto:</b> vedi solo la tua faccia. Dei pezzi sulle facce vicine spuntano solo le teste; le caselle oltre il bordo sono le facce vicine, aperte come su un foglio.</li>
       </ul>
@@ -312,13 +328,23 @@ function label(txt,col){
 
 /* state
    net: 'solo' | 'host' | 'guest'. me = slot of the local player. p.human = a person (local or remote), isMe(p) = the local one.
-   p.c = cell, p.b = skin (0 outside, 1 inside), p.cohort = starting skin. Cohorts always swap skins, so they never meet on the same one. */
+   p.c = cell, p.b = skin (0 outside, 1 inside), p.cohort = starting skin. Cohorts always swap skins, so they never meet on the same one.
+   In "Solo fuori" (outG) everyone is cohort 0 and stays outside. */
 let players=[],me=0,active=0,turn=0,phase='menu',sel={move:null,bomb:null},mode='move',reach=[],timeLeft=0,spectate=false,logs=[],submitted=false;
 let net='solo',gid=0,gameNo=0,duelN=0,chain=Promise.resolve(),soloRoster=null,nextTw=null,lastFocus=FACECELLS[4][12];
 let bombs=[new Map(),new Map()];
 /* view: 'free' orbits the whole cube; 'top' looks straight down on your own face (topF, skin topB) and shows only the heads
    of the pieces on the faces next to it. topOn = the top view is in use right now (from the launch until you are out). */
 const savedView=()=>{try{return localStorage.getItem('cubo-view')==='top'?'top':'free'}catch(e){return'free'}};
+/* game: 'both' = two cohorts, outside and inside, swapping through the wall every turn; 'out' = everyone outside, no wall.
+   gameMode is the menu choice; outG is fixed for the game in progress (set in startGame). */
+const savedGame=()=>{try{return localStorage.getItem('cubo-game')==='out'?'out':'both'}catch(e){return'both'}};
+let gameMode=savedGame(),outG=false;
+/* clashes: 'rank' = higher rank wins, rock paper scissors on ties; 'atk' = whoever moves onto a piece that stayed still
+   (it did not move, or it only placed a bomb) eats it whatever the rank. Pieces arriving together still clash by rank.
+   atkMode is the menu choice; atkG is fixed for the game in progress. p.mv = the piece moved this turn. */
+const savedAtk=()=>{try{return localStorage.getItem('cubo-atk')==='atk'?'atk':'rank'}catch(e){return'rank'}};
+let atkMode=savedAtk(),atkG=false;
 let viewMode=savedView(),topOn=false,topF=null,topB=0,topDist=17,camAnim=false,reachMap=new Map(),hits=[];
 const topUp=new THREE.Vector3(0,1,0);
 const picks=new Map(),waiters=new Map();
@@ -332,7 +358,8 @@ const queue=f=>{const g=gid;chain=chain.then(()=>g===gid?f():null).catch(e=>cons
 /* p.clip: this piece's clipping planes (the top view keeps only the heads of pieces on the faces next to yours) */
 function setPieceMesh(p){if(p.piece)p.obj.remove(p.piece);p.piece=makePiece(p.rank,p.color);p.piece.traverse(o=>{if(o.material)o.material.clippingPlanes=p.clip});p.obj.add(p.piece)}
 function makePlayer(i,hname){
-  const p={id:i,name:hname!=null?hname:NAMES[i],color:COLS[i],human:hname!=null,rank:0,c:0,b:i<8?0:1,cohort:i<8?0:1,alive:true,kills:0,place:0,obj:new THREE.Group(),
+  const sk=outG||i<8?0:1;
+  const p={id:i,name:hname!=null?hname:NAMES[i],color:COLS[i],human:hname!=null,rank:0,c:0,b:sk,cohort:sk,alive:true,kills:0,place:0,obj:new THREE.Group(),
     clip:[],hp:new THREE.Plane(),cp:new THREE.Plane()};
   p.lab=label(p.name,p.color);p.obj.add(p.lab);
   if(i===me){const h=new THREE.Mesh(new THREE.TorusGeometry(.78,.07,8,40),new THREE.MeshBasicMaterial({color:'#ffffff'}));h.rotation.x=Math.PI/2;h.position.y=.06;p.obj.add(h)}
@@ -381,7 +408,7 @@ function tween(dur,fn){return new Promise(res=>tweens.push({t0:performance.now()
 function log(t){logs.push(t);if(logs.length>6)logs.shift();const el=$('log');el.textContent='';logs.forEach(l=>{const d=document.createElement('div');d.textContent=l;el.appendChild(d)})}
 let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),1800)}
 function hud(){
-  $('board').textContent=active?'Dentro':'Fuori';$('board').className='pill'+(active?' inner':'');
+  $('board').textContent=outG?'Solo fuori':active?'Dentro':'Fuori';$('board').className='pill'+(active?' inner':'');
   $('turn').textContent=turn?`Turno ${turn} · ${turnTime()} s`:'Lancio';
   $('twist').hidden=!(nextTw&&(phase==='play'||phase==='wait'));
   const pl=$('players');pl.textContent='';
@@ -408,7 +435,7 @@ function dock(){
   else if(can){
     const king=h.rank===5;
     if(mode==='move')t=sel.move!=null?'Mossa scelta. Premi Pronto o aspetta il tempo.':topOn?'Tocca una casella verde per muoverti. Quelle oltre il bordo sono sulle facce vicine, aperte sul piano. Se non scegli, resti fermo.':'Tocca una casella verde per muoverti: le mosse continuano sulle facce vicine. Se non scegli, resti fermo.';
-    else t=sel.bomb!=null?`Bomba piazzata: esplode su chi ci arriva, anche tornando da ${active?'fuori':'dentro'}.`:'Tocca una casella rossa per piazzare la bomba al posto della mossa.';
+    else t=sel.bomb!=null?`Bomba piazzata: esplode su chi ci arriva${outG?'':`, anche tornando da ${active?'fuori':'dentro'}`}.`:'Tocca una casella rossa per piazzare la bomba al posto della mossa.';
     if(king)t+=' Da Re puoi muovere e piazzare insieme.';
     if(nextTw&&inSlice(sel.move!=null?sel.move:h.c,nextTw))t+=' Attento: sarai sullo strato giallo che ruota.';
   }
@@ -456,7 +483,7 @@ function placeBomb(b,c,p){
   const fuse=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,.2,6),new THREE.MeshBasicMaterial({color:'#d8c7a0'}));fuse.position.y=.6;
   g.add(body,fuse,spark);place(g,c,b);g.visible=isMe(p);scene.add(g);
   bombs[b].set(c,{owner:p.id,mesh:g});
-  if(isMe(p))log(`Hai piazzato una bomba ${SKIN[b]}.`);
+  if(isMe(p))log(outG?'Hai piazzato una bomba.':`Hai piazzato una bomba ${SKIN[b]}.`);
 }
 function boom(b,c){
   const P=pose(c,b,.5);
@@ -530,9 +557,11 @@ async function collisions(){
 }
 async function fight(g,how){
   while(g.filter(x=>x.alive).length>1){
-    const[a,b]=g.filter(x=>x.alive).sort((x,y)=>y.rank-x.rank);
+    const mv=x=>atkG&&x.mv?1:0;
+    const[a,b]=g.filter(x=>x.alive).sort((x,y)=>mv(y)-mv(x)||y.rank-x.rank);
     if(a.obj.visible||b.obj.visible)await tween(300,k=>{const s=1+.35*Math.sin(Math.PI*k);a.obj.scale.setScalar(s);b.obj.scale.setScalar(s)});
-    if(a.rank!==b.rank)await kill(b,a,how);
+    if(mv(a)>mv(b))await kill(b,a,how);
+    else if(a.rank!==b.rank)await kill(b,a,how);
     else{const w=await duel(a,b);await(w?kill(b,a,how):kill(a,b,how))}
   }
 }
@@ -555,9 +584,9 @@ function botDecide(p,occ){
   for(const c of[p.c].concat(mv)){
     let sc=rng()*4;
     if(p.rank<5){if(B.get(c)?.owner===p.id)sc-=200;if(O.get(c)?.owner===p.id)sc-=150}
-    const o=occ.get(c);if(o&&o!==p)sc+=o.rank<p.rank?40:o.rank===p.rank?6:-80;
+    const o=occ.get(c);if(o&&o!==p)sc+=atkG?25:o.rank<p.rank?40:o.rank===p.rank?6:-80;
     for(const e of foes){const hit=rc.get(e).has(c)||e.c===c;
-      if(hit)sc+=e.rank>p.rank?-30:e.rank===p.rank?-4:6;
+      if(hit)sc+=atkG?(c===p.c?-25:e.rank>p.rank?-10:-2):e.rank>p.rank?-30:e.rank===p.rank?-4:6;
       if(e.rank<p.rank)sc+=10/(1+cd(c,e.c));}
     if(sc>bs){bs=sc;best=c}
   }
@@ -751,7 +780,7 @@ async function resolve(m){
   await Promise.all(alive().map(p=>{
     const a=acts.get(p);if(a.move==null)return null;
     const path=(moves(p,occs[p.b]).get(a.move)||{path:[a.move]}).path;
-    const pr=moveAnim(p,path,p.rank===1?2.2:.35);p.c=a.move;return pr;
+    const pr=moveAnim(p,path,p.rank===1?2.2:.35);p.c=a.move;p.mv=true;return pr;
   }));
   if(g!==gid)return;
   await topSync();
@@ -759,16 +788,20 @@ async function resolve(m){
   for(const p of alive()){const a=acts.get(p);if(a.bomb!=null)placeBomb(p.b,a.bomb,p)}
   await checkBombs(0);await checkBombs(1);
   await collisions();
+  for(const p of players)p.mv=false;
   if(g!==gid||end())return;
   await doTwist(nextTw);nextTw=null;
   if(g!==gid)return;
   await topSync();
   if(g!==gid)return;
-  await flip();
-  if(g!==gid)return;
-  await checkBombs(0);await checkBombs(1);
-  await collisions();
-  if(g!==gid||end())return;
+  /* "Solo fuori": no wall to cross. A twist only moves stickers around, so it brings no new clash or bomb. */
+  if(!outG){
+    await flip();
+    if(g!==gid)return;
+    await checkBombs(0);await checkBombs(1);
+    await collisions();
+    if(g!==gid||end())return;
+  }
   startTurn();
 }
 /* everyone crosses the wall: outside goes inside and back. Opposite cohorts on the same sticker meet inside the wall. */
@@ -804,7 +837,7 @@ function end(){
   }
   if(!h.alive&&!spectate){
     spectate=true;
-    showEnd('Sei fuori',`${h.place}° su ${NP} con ${h.kills} eliminazioni, da ${RANKS[h.rank]}. Restano ${al.length} pezzi.`,true);
+    showEnd('Sei eliminato',`${h.place}° su ${NP} con ${h.kills} eliminazioni, da ${RANKS[h.rank]}. Restano ${al.length} pezzi.`,true);
   }
   return false;
 }
@@ -830,7 +863,7 @@ async function launch(m){
   }));
   if(g!==gid)return;
   await sleep(300);if(g!==gid)return;
-  log(`Tutti lanciati. Quelli partiti da ${active?'fuori':'dentro'} non li vedrai.`);
+  log(outG?'Tutti lanciati: siete tutti fuori, sulla stessa superficie.':`Tutti lanciati. Quelli partiti da ${active?'fuori':'dentro'} non li vedrai.`);
   if(!topOn)await camTo(900);
   if(g!==gid)return;
   startTurn();
@@ -857,8 +890,11 @@ function pickZone(z){
 }
 function zoneText(){
   const h=human(),mates=players.filter(p=>p!==h&&p.cohort===h.cohort),hum=mates.filter(p=>p.human).length,far=NP-1-mates.length;
-  $('viewRule').hidden=viewMode!=='top';
-  $('zoneTxt').textContent=`Tocca una faccia: la casella esatta è a sorte, mai occupata. Il tuo pezzo ha l'anello bianco alla base. Parti da ${h.cohort?'dentro':'fuori'} il cubo con ${hum?`${hum} ${hum>1?'giocatori':'giocatore'} e `:''}${mates.length-hum} bot; altri ${far} partono dall'altro lato e, scambiandovi a ogni turno, non li vedrai mai.`;
+  $('viewRule').hidden=viewMode!=='top';$('wallRule').hidden=outG;$('outRule').hidden=!outG;$('atkRule').hidden=!atkG;
+  const with_=`${hum?`${hum} ${hum>1?'giocatori':'giocatore'} e `:''}${mates.length-hum} bot`;
+  $('zoneTxt').textContent=`Tocca una faccia: la casella esatta è a sorte, mai occupata. Il tuo pezzo ha l'anello bianco alla base. `+
+    (outG?`Si gioca solo fuori: sei sulla stessa superficie di ${with_}, e vi vedete tutti.`
+      :`Parti da ${h.cohort?'dentro':'fuori'} il cubo con ${with_}; altri ${far} partono dall'altro lato e, scambiandovi a ogni turno, non li vedrai mai.`);
 }
 
 /* input */
@@ -897,7 +933,7 @@ canvas.addEventListener('pointerup',e=>{
 
 /* game setup: same seed and roster on every client */
 function startGame(seed,roster){
-  gid++;chain=Promise.resolve();seedS=seed|0;duelN=0;picks.clear();waiters.clear();duelPick=null;
+  gid++;chain=Promise.resolve();seedS=seed|0;duelN=0;picks.clear();waiters.clear();duelPick=null;outG=gameMode==='out';atkG=atkMode==='atk';
   players.forEach(p=>p.obj.parent&&p.obj.parent.remove(p.obj));
   bombs.forEach(B=>B.forEach(bm=>scene.remove(bm.mesh)));bombs=[new Map(),new Map()];clearMarkers();
   tiles.forEach(t=>{t.cell=t.home;placeTile(t)});nextTw=null;showTwist(null);
@@ -934,7 +970,7 @@ function sendPick(k,i){if(net==='host')hostPick(k,i);else send({t:'pick',k,i})}
 function onMsg(m){
   if(!m||typeof m!=='object')return;
   if(m.t==='lobby')showRoom(m);
-  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
+  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
   else if(m.t==='zones')queue(()=>launch(m));
   else if(m.t==='acts')queue(()=>resolve(m));
   else if(m.t==='pick'){if(!picks.has(m.k)){picks.set(m.k,m.i);const w=waiters.get(m.k);if(w){waiters.delete(m.k);w(m.i)}}}
@@ -961,7 +997,7 @@ function freeSlot(){for(let i=1;i<NP;i++)if(!members.has(i)&&!inGame.has(i))retu
 function sendLobby(){
   const list=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   const playing=inGame.size>0&&phase!=='over';
-  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
+  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,game:gameMode,atk:atkMode,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
 }
 function hostRecv(c,d){
   c.seen=Date.now();
@@ -1004,7 +1040,7 @@ function hostStart(){
   const roster=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   inGame=new Set(roster.map(r=>r.slot));
   const seed=newSeed();
-  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
+  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,game:gameMode,atk:atkMode,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
   hostCollect('zone','zone'+gameNo,roster.map(r=>r.slot),25000);
 }
 
@@ -1048,15 +1084,15 @@ function showRoom(m){
     dot.className='dot';dot.style.background=COLS[x.slot]||'#fff';n.textContent=x.name;sm.textContent=[x.slot===0?'host':'',x.slot===m.you?'tu':''].filter(Boolean).join(' · ');
     li.append(dot,n,sm);ul.appendChild(li)});
   $('bStart').hidden=net!=='host';
-  if(net==='guest')viewMode=m.view==='top'?'top':'free';
-  viewUI();
+  if(net==='guest'){gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';viewMode=m.view==='top'?'top':'free'}
+  optsUI();
   if(net==='host'&&phase==='menu')lobStatus(`${m.list.length} di ${NP} giocatori. I posti vuoti li prendono i bot.`);
   if(net==='guest'&&phase==='menu')lobStatus(m.playing?'Partita in corso: entri dalla prossima.':"Aspetta che l'host inizi la partita.");
 }
 function leave(stay){
   leaving=true;try{peer&&peer.destroy()}catch(e){}
   peer=null;conn=null;members.clear();inGame=new Set();net='solo';
-  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;viewMode=savedView();viewUI();return}
+  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;gameMode=savedGame();atkMode=savedAtk();viewMode=savedView();optsUI();return}
   location.href=location.pathname;
 }
 $('bSolo').addEventListener('click',()=>{net='solo';me=0;soloRoster=[{slot:0,name:'Tu'}];startGame(newSeed(),soloRoster)});
@@ -1067,20 +1103,22 @@ $('bStart').addEventListener('click',()=>{if(net==='host'&&members.size)hostStar
 $('bLeave').addEventListener('click',()=>leave());
 $('bCopy').addEventListener('click',async()=>{const u=roomLink();try{await navigator.clipboard.writeText(u);lobStatus('Link copiato: '+u)}catch(e){lobStatus('Copia questo link: '+u)}});
 try{$('inName').value=localStorage.getItem('cubo-name')||localStorage.getItem('ca-name')||''}catch(e){}
-/* view choice: the host's choice holds for the whole room (it only changes what each screen shows, not the simulation) */
+/* game and view choices: in a room the host's choices hold for everyone. The game choice changes the simulation
+   (it travels in the 'start' message); the view only changes what each screen shows. A guest sees them locked. */
+const GAMETXT={both:'Un gruppo fuori e uno dentro: a ogni turno attraversate la parete e non vi vedete mai.',out:'Tutti fuori, sulla stessa superficie: niente parete da attraversare, vi vedete tutti.'};
+const ATKTXT={rank:'',atk:'Chi arriva su un pezzo fermo lo mangia, anche se è di grado più alto.'};
 const VIEWTXT={free:'Vedi tutto il cubo e lo giri come vuoi.',top:'Vedi solo la tua faccia, dall’alto: dei pezzi sulle facce vicine spuntano solo le teste.'};
-function viewUI(){
-  const guest=net==='guest';
-  document.querySelectorAll('#viewSeg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===viewMode));
-  $('viewSeg').hidden=guest&&!$('lobRoom').hidden;
-  $('viewNote').textContent=(guest&&!$('lobRoom').hidden?'Scelta dall’host. ':'')+VIEWTXT[viewMode];
+function optsUI(){
+  const guest=net==='guest'&&!$('lobRoom').hidden;
+  for(const[id,v]of[['gameSeg',gameMode],['atkSeg',atkMode],['viewSeg',viewMode]])
+    document.querySelectorAll(`#${id} button`).forEach(b=>{b.setAttribute('aria-checked',b.dataset.v===v);b.disabled=guest});
+  $('viewNote').textContent=(guest?'Scelte dall’host. ':'')+GAMETXT[gameMode]+' '+(ATKTXT[atkMode]?ATKTXT[atkMode]+' ':'')+VIEWTXT[viewMode];
 }
-document.querySelectorAll('#viewSeg button').forEach(b=>b.addEventListener('click',()=>{
-  if(net==='guest')return;
-  viewMode=b.dataset.v==='top'?'top':'free';try{localStorage.setItem('cubo-view',viewMode)}catch(e){}
-  viewUI();if(net==='host')sendLobby();
-}));
-viewUI();
+function optPick(set){return b=>b.addEventListener('click',()=>{if(net==='guest')return;set(b.dataset.v);optsUI();if(net==='host')sendLobby()})}
+document.querySelectorAll('#gameSeg button').forEach(optPick(v=>{gameMode=v==='out'?'out':'both';try{localStorage.setItem('cubo-game',gameMode)}catch(e){}}));
+document.querySelectorAll('#atkSeg button').forEach(optPick(v=>{atkMode=v==='atk'?'atk':'rank';try{localStorage.setItem('cubo-atk',atkMode)}catch(e){}}));
+document.querySelectorAll('#viewSeg button').forEach(optPick(v=>{viewMode=v==='top'?'top':'free';try{localStorage.setItem('cubo-view',viewMode)}catch(e){}}));
+optsUI();
 {const q=new URLSearchParams(location.search).get('stanza');if(q){$('inCode').value=q.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);lobStatus('Scrivi il tuo nome e premi Entra.')}}
 addEventListener('beforeunload',()=>{leaving=true;try{peer&&peer.destroy()}catch(e){}});
 

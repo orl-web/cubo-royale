@@ -28,6 +28,18 @@ Battle royale a turni in 3D con le mosse degli scacchi sulla superficie di un cu
 - **Timer:** 8 secondi a turno, +2 ogni 3 turni, fino a 20.
 - Vince l'ultimo in vita.
 
+## Partita
+
+Nel menu si sceglie la versione. Online decide l'host.
+
+- **Fuori e dentro:** le regole sopra, con due gruppi che si scambiano attraverso la parete e non si vedono mai.
+- **Solo fuori:** tutti i 15 pezzi giocano sulla superficie esterna, quindi vi vedete tutti. Non si attraversa la parete e non ci sono scontri nella parete. Lo strato che ruota sposta pezzi e bombe ma non provoca scontri.
+
+## Scontri
+
+- **Vince il grado:** la regola sopra.
+- **Chi attacca mangia:** se arrivi su un pezzo rimasto fermo lo mangi, qualunque sia il suo grado: un Pedone può mangiare un Cavallo che non si è mosso, anche se il Cavallo ha piazzato una bomba. Se due o più pezzi arrivano insieme sulla stessa casella, tra loro vale il grado (e la morra a pari grado), e chi vince mangia anche quelli fermi. Online decide l'host.
+
 ## Visuale
 
 Nel menu si sceglie come guardare il cubo. Online decide l'host e vale per tutta la stanza.
