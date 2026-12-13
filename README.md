@@ -28,6 +28,13 @@ Battle royale a turni in 3D con le mosse degli scacchi sulla superficie di un cu
 - **Timer:** 8 secondi a turno, +2 ogni 3 turni, fino a 20.
 - Vince l'ultimo in vita.
 
+## Visuale
+
+Nel menu si sceglie come guardare il cubo. Online decide l'host e vale per tutta la stanza.
+
+- **Cubo intero:** vedi tutto il cubo e lo giri come vuoi.
+- **Solo la tua faccia:** guardi dall'alto solo la faccia dove sta il tuo pezzo. Dei pezzi sulle facce vicine non vedi la base, solo le teste che spuntano in prospettiva oltre i bordi, e solo dalle due file più vicine. Le caselle raggiungibili su altre facce compaiono oltre il bordo, come se il cubo fosse aperto sul piano lungo la mossa. Da dentro vedi la tua parete come una scatola senza coperchio, con le teste che sporgono dalle pareti vicine. Trascina per ruotare la vista attorno alla faccia, usa la rotellina per lo zoom. Quando passi su un'altra faccia o dall'altro lato, la camera ti segue. Se vieni eliminato, torni alla visuale libera.
+
 ## Sviluppo
 
 Tutto il gioco è in `index.html` (HTML, CSS e JavaScript in un solo file). Usa three.js r128, OrbitControls e PeerJS 1.5.4 da CDN, nessuna build.

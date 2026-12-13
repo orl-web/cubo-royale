@@ -82,6 +82,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .who li small{margin-left:auto;color:var(--muted)}
 .card p.status{min-height:1.4em;color:var(--tw);font-size:14px;overflow-wrap:anywhere}
 .pl.hum span:nth-child(2)::after{content:' ●';color:var(--go);font-size:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700}
+.seg button[aria-checked=true]{background:var(--ink);color:#10132a}
+#viewNote{font-size:13px}
+#fade{position:fixed;inset:0;z-index:1;background:#0a0c1c;opacity:0;pointer-events:none}
 @media(max-width:700px){
 .players{left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));top:calc(env(safe-area-inset-top,0px) + 82px);width:auto;display:flex;overflow-x:auto;padding:4px;gap:4px}
 .pl{grid-template-columns:10px auto;flex:0 0 auto;padding:4px 8px}
@@ -96,6 +101,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 </head>
 <body>
 <canvas id="c" aria-label="Cubo 3D: trascina per ruotare la visuale, tocca una casella per scegliere"></canvas>
+<div id="fade"></div>
 
 <header class="top">
   <h1>Cubo Royale</h1>
@@ -134,6 +140,15 @@ button{font:inherit;color:inherit;cursor:pointer}
       <ul class="who" id="who"></ul>
       <div class="row"><button id="bStart">Inizia la partita</button><button class="alt" id="bCopy">Copia il link</button><button class="alt" id="bLeave">Esci</button></div>
     </div>
+    <div class="lob">
+      <div class="fld">Visuale
+        <div class="seg" id="viewSeg" role="radiogroup" aria-label="Visuale">
+          <button role="radio" data-v="free" aria-checked="true">Cubo intero</button>
+          <button role="radio" data-v="top" aria-checked="false">Solo la tua faccia</button>
+        </div>
+      </div>
+      <p id="viewNote"></p>
+    </div>
     <p class="status" id="lobStatus" role="status"></p>
   </div>
 </div>
@@ -148,6 +163,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <li>A fine turno <b>ruota lo strato giallo</b>, come in un cubo magico: pezzi e bombe sopra girano con lui.</li>
         <li>Poi tutti <b>attraversano la parete</b>: chi è fuori va dentro e viceversa. Chi sta sulla stessa casella dall'altro lato si scontra nella parete.</li>
         <li>Due pezzi sulla stessa casella: vince il grado più alto; a pari grado, morra cinese. Ogni eliminazione ti fa salire: Pedone, Cavallo, Alfiere, Torre, Regina, Re. Il Re resiste alle bombe e muove e piazza nello stesso turno.</li>
+        <li id="viewRule" hidden><b>Visuale dall'alto:</b> vedi solo la tua faccia. Dei pezzi sulle facce vicine spuntano solo le teste; le caselle oltre il bordo sono le facce vicine, aperte come su un foglio.</li>
       </ul>
     </div>
     <p id="zoneTxt"></p>
@@ -229,6 +245,7 @@ function twistPerm(tw){
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.localClippingEnabled=true;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#0a0c1c');
 scene.fog=new THREE.Fog('#0a0c1c',40,95);
@@ -250,12 +267,14 @@ function pose(c,b,lift=0){const up=upOf(c,b);return{pos:CEN[c].clone().addScaled
 function place(o,c,b,lift){const P=pose(c,b,lift);o.position.copy(P.pos);o.quaternion.copy(P.quat)}
 
 /* tiles: each sticker keeps its colour while layers twist; top face = outside, bottom face = inside */
-const sideMat=new THREE.MeshStandardMaterial({color:'#14172c',roughness:.8});
+/* tileClip: clipping planes shared by every sticker; empty except in the top view from inside, where only your own wall stays */
+const tileClip=[];
+const sideMat=new THREE.MeshStandardMaterial({color:'#14172c',roughness:.8,clippingPlanes:tileClip});
 const tileGeo=new THREE.BoxGeometry(C-.08,TH,C-.08);
 const tiles=CELLS.map((cell,c)=>{
   const base=new THREE.Color(FACES[cell.f].col),col=(cell.u+cell.v)%2?base.clone().multiplyScalar(.72):base.clone();
-  const top=new THREE.MeshStandardMaterial({color:col,roughness:.5,metalness:.05});
-  const bot=new THREE.MeshStandardMaterial({color:col.clone().lerp(new THREE.Color('#1a1d3a'),.62),roughness:.6});
+  const top=new THREE.MeshStandardMaterial({color:col,roughness:.5,metalness:.05,clippingPlanes:tileClip});
+  const bot=new THREE.MeshStandardMaterial({color:col.clone().lerp(new THREE.Color('#1a1d3a'),.62),roughness:.6,clippingPlanes:tileClip});
   const mesh=new THREE.Mesh(tileGeo,[sideMat,sideMat,top,bot,sideMat,sideMat]);
   const t={mesh,home:c,cell:c,top,bot};mesh.userData.tile=t;scene.add(mesh);return t;
 });
@@ -297,6 +316,11 @@ function label(txt,col){
 let players=[],me=0,active=0,turn=0,phase='menu',sel={move:null,bomb:null},mode='move',reach=[],timeLeft=0,spectate=false,logs=[],submitted=false;
 let net='solo',gid=0,gameNo=0,duelN=0,chain=Promise.resolve(),soloRoster=null,nextTw=null,lastFocus=FACECELLS[4][12];
 let bombs=[new Map(),new Map()];
+/* view: 'free' orbits the whole cube; 'top' looks straight down on your own face (topF, skin topB) and shows only the heads
+   of the pieces on the faces next to it. topOn = the top view is in use right now (from the launch until you are out). */
+const savedView=()=>{try{return localStorage.getItem('cubo-view')==='top'?'top':'free'}catch(e){return'free'}};
+let viewMode=savedView(),topOn=false,topF=null,topB=0,topDist=17,camAnim=false,reachMap=new Map(),hits=[];
+const topUp=new THREE.Vector3(0,1,0);
 const picks=new Map(),waiters=new Map();
 const human=()=>players[me];
 const isMe=p=>!!p&&p.id===me;
@@ -305,10 +329,12 @@ const turnTime=()=>Math.min(20,8+2*Math.floor((turn-1)/3));
 /* game steps run one after another; a new game drops what was queued for the old one */
 const queue=f=>{const g=gid;chain=chain.then(()=>g===gid?f():null).catch(e=>console.error(e))};
 
-function setPieceMesh(p){if(p.piece)p.obj.remove(p.piece);p.piece=makePiece(p.rank,p.color);p.obj.add(p.piece)}
+/* p.clip: this piece's clipping planes (the top view keeps only the heads of pieces on the faces next to yours) */
+function setPieceMesh(p){if(p.piece)p.obj.remove(p.piece);p.piece=makePiece(p.rank,p.color);p.piece.traverse(o=>{if(o.material)o.material.clippingPlanes=p.clip});p.obj.add(p.piece)}
 function makePlayer(i,hname){
-  const p={id:i,name:hname!=null?hname:NAMES[i],color:COLS[i],human:hname!=null,rank:0,c:0,b:i<8?0:1,cohort:i<8?0:1,alive:true,kills:0,place:0,obj:new THREE.Group()};
-  p.obj.add(label(p.name,p.color));
+  const p={id:i,name:hname!=null?hname:NAMES[i],color:COLS[i],human:hname!=null,rank:0,c:0,b:i<8?0:1,cohort:i<8?0:1,alive:true,kills:0,place:0,obj:new THREE.Group(),
+    clip:[],hp:new THREE.Plane(),cp:new THREE.Plane()};
+  p.lab=label(p.name,p.color);p.obj.add(p.lab);
   if(i===me){const h=new THREE.Mesh(new THREE.TorusGeometry(.78,.07,8,40),new THREE.MeshBasicMaterial({color:'#ffffff'}));h.rotation.x=Math.PI/2;h.position.y=.06;p.obj.add(h)}
   setPieceMesh(p);return p;
 }
@@ -316,22 +342,23 @@ function occMap(b){const m=new Map();for(const p of alive())if(p.b===b)m.set(p.c
 const seen=p=>p.cohort===human().cohort;
 
 /* moves on the cube surface: chess moves in the face's two directions, carried over edges onto the next face.
-   Returns Map(cell -> path of cells), the path is used to animate the slide. */
+   Returns Map(cell -> {path, off}): path = cells crossed, to animate the slide; off = [du,dv] where the cell lies on the
+   starting face's plane once the cube is unfolded along the path (in cells, along the face's two axes). */
 function moves(pl,occ){
   const out=new Map(),start=pl.c,P=CELLS[start].p,Nn=CELLS[start].n;
-  const add=(c,path)=>{if(c===start||out.has(c))return;out.set(c,path)};
+  const add=(c,path,off)=>{if(c===start||out.has(c))return;out.set(c,{path,off})};
   const id=s=>cellAt(s.p,s.n);
   const[i,j]=[0,1,2].filter(k=>!Nn[k]);
-  const T=[unit(i),neg(unit(i)),unit(j),neg(unit(j))];
-  const D=[[T[0],T[2]],[T[0],T[3]],[T[1],T[2]],[T[1],T[3]]];
+  const T=[unit(i),neg(unit(i)),unit(j),neg(unit(j))],T2=[[1,0],[-1,0],[0,1],[0,-1]];
+  const D=[[0,2],[0,3],[1,2],[1,3]],d2=([a,b])=>[T2[a][0]+T2[b][0],T2[a][1]+T2[b][1]];
   const dstep=s=>{const a=stepT(s.p,s.n,s.a),b=stepT(a.p,a.n,s.b);return{p:b.p,n:b.n,a:a.t,b:b.t}};
-  const orth1=()=>T.forEach(t=>{const c=id(stepT(P,Nn,t));add(c,[c])});
-  const diag1=()=>D.forEach(([a,b])=>{const c=id(dstep({p:P,n:Nn,a,b}));add(c,[c])});
-  const slide=(s0,next)=>{let s=s0;const path=[];for(let k=0;k<4*N-1;k++){s=next(s);const c=id(s);if(c===start)break;path.push(c);add(c,path.slice());if(occ.has(c))break}};
-  const slideO=()=>T.forEach(t=>slide({p:P,n:Nn,t},s=>stepT(s.p,s.n,s.t)));
-  const slideD=()=>D.forEach(([a,b])=>slide({p:P,n:Nn,a,b},dstep));
-  if(pl.rank===0)T.forEach(t=>{const s1=stepT(P,Nn,t),c1=id(s1);add(c1,[c1]);if(turn===1&&!occ.has(c1)){const c2=id(stepT(s1.p,s1.n,s1.t));add(c2,[c1,c2])}});
-  if(pl.rank===1)T.forEach(t=>T.filter(b=>b.every((x,k)=>x*t[k]===0)).forEach(b=>{let s=stepT(P,Nn,t);s=stepT(s.p,s.n,s.t);s=stepT(s.p,s.n,b);const c=id(s);add(c,[c])}));
+  const orth1=()=>T.forEach((t,q)=>{const c=id(stepT(P,Nn,t));add(c,[c],T2[q])});
+  const diag1=()=>D.forEach(ab=>{const c=id(dstep({p:P,n:Nn,a:T[ab[0]],b:T[ab[1]]}));add(c,[c],d2(ab))});
+  const slide=(s0,next,dv)=>{let s=s0;const path=[];for(let k=1;k<4*N;k++){s=next(s);const c=id(s);if(c===start)break;path.push(c);add(c,path.slice(),[dv[0]*k,dv[1]*k]);if(occ.has(c))break}};
+  const slideO=()=>T.forEach((t,q)=>slide({p:P,n:Nn,t},s=>stepT(s.p,s.n,s.t),T2[q]));
+  const slideD=()=>D.forEach(ab=>slide({p:P,n:Nn,a:T[ab[0]],b:T[ab[1]]},dstep,d2(ab)));
+  if(pl.rank===0)T.forEach((t,q)=>{const s1=stepT(P,Nn,t),c1=id(s1);add(c1,[c1],T2[q]);if(turn===1&&!occ.has(c1)){const c2=id(stepT(s1.p,s1.n,s1.t));add(c2,[c1,c2],[2*T2[q][0],2*T2[q][1]])}});
+  if(pl.rank===1)T.forEach((t,q)=>T.forEach((b,r)=>{if(q>>1===r>>1)return;let s=stepT(P,Nn,t);s=stepT(s.p,s.n,s.t);s=stepT(s.p,s.n,b);const c=id(s);add(c,[c],[2*T2[q][0]+T2[r][0],2*T2[q][1]+T2[r][1]])}));
   if(pl.rank===2)slideD();
   if(pl.rank===3)slideO();
   if(pl.rank===4){slideO();slideD()}
@@ -380,7 +407,7 @@ function dock(){
   else if(phase==='wait')t='Pronto. Aspetto le mosse degli altri giocatori…';
   else if(can){
     const king=h.rank===5;
-    if(mode==='move')t=sel.move!=null?'Mossa scelta. Premi Pronto o aspetta il tempo.':'Tocca una casella verde per muoverti: le mosse continuano sulle facce vicine. Se non scegli, resti fermo.';
+    if(mode==='move')t=sel.move!=null?'Mossa scelta. Premi Pronto o aspetta il tempo.':topOn?'Tocca una casella verde per muoverti. Quelle oltre il bordo sono sulle facce vicine, aperte sul piano. Se non scegli, resti fermo.':'Tocca una casella verde per muoverti: le mosse continuano sulle facce vicine. Se non scegli, resti fermo.';
     else t=sel.bomb!=null?`Bomba piazzata: esplode su chi ci arriva, anche tornando da ${active?'fuori':'dentro'}.`:'Tocca una casella rossa per piazzare la bomba al posto della mossa.';
     if(king)t+=' Da Re puoi muovere e piazzare insieme.';
     if(nextTw&&inSlice(sel.move!=null?sel.move:h.c,nextTw))t+=' Attento: sarai sullo strato giallo che ruota.';
@@ -394,15 +421,30 @@ const edgeG=new THREE.RingGeometry(.44,.62,36);edgeG.rotateX(-Math.PI/2);
 const ringG=new THREE.RingGeometry(.66,.88,36);ringG.rotateX(-Math.PI/2);
 const markMat=(color,opacity)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false});
 const mk=new THREE.Group();scene.add(mk);
-function markAt(c,b,lift,meshes){const g=new THREE.Group();place(g,c,b,lift);meshes.forEach(m=>g.add(m));mk.add(g);return g}
+/* hit discs: invisible, a bit larger than the marker, what a tap actually picks */
+const hitG=new THREE.CircleGeometry(.95,20);hitG.rotateX(-Math.PI/2);
+const hitMat=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+function markAt(P,meshes){const g=new THREE.Group();g.position.copy(P.pos);g.quaternion.copy(P.quat);meshes.forEach(m=>g.add(m));mk.add(g);return g}
 function mesh(geo,mat,order){const m=new THREE.Mesh(geo,mat);m.renderOrder=order;return m}
-function clearMarkers(){while(mk.children.length)mk.remove(mk.children[0])}
+function clearMarkers(){while(mk.children.length)mk.remove(mk.children[0]);hits=[]}
+const offFace=c=>topOn&&CELLS[c].n!==CELLS[human().c].n;
+/* where a reachable cell's marker goes: on the cell itself, or in the top view, for a cell on another face,
+   on your face's plane past the edge, as if the cube were unfolded along the move */
+function markPose(c,lift){
+  if(!offFace(c))return pose(c,active,lift);
+  const s=human().c,F=CELLS[s].n,[i,j]=[0,1,2].filter(k=>!F[k]),off=reachMap.get(c).off,P=pose(s,active,lift);
+  P.pos.addScaledVector(new THREE.Vector3(...unit(i)),off[0]*C).addScaledVector(new THREE.Vector3(...unit(j)),off[1]*C);
+  return P;
+}
 function showMarkers(){
   clearMarkers();
   const col=mode==='move'?'#5dffa0':'#ff4d3d';
-  const fill=markMat(col,.92),edge=markMat('#06070f',.95);
-  for(const c of reach){const g=markAt(c,active,.03,[mesh(discG,fill,4),mesh(edgeG,edge,3)]);g.userData.pulse=true}
-  for(const[k,c]of[['move','#5dffa0'],['bomb','#ff4d3d']])if(sel[k]!=null)markAt(sel[k],active,.05,[mesh(ringG,markMat(c,1),5)]);
+  const fill=markMat(col,.92),far=markMat(col,.5),edge=markMat('#06070f',.95);
+  for(const c of reach){
+    const hit=new THREE.Mesh(hitG,hitMat);hit.userData.cell=c;hits.push(hit);
+    const g=markAt(markPose(c,.03),[mesh(discG,offFace(c)?far:fill,4),mesh(edgeG,edge,3),hit]);g.userData.pulse=true;
+  }
+  for(const[k,c]of[['move','#5dffa0'],['bomb','#ff4d3d']])if(sel[k]!=null)markAt(markPose(sel[k],.05),[mesh(ringG,markMat(c,1),5)]);
 }
 
 /* bombs: invisible to everyone but the owner */
@@ -434,7 +476,7 @@ async function kill(p,by,how){
   else if(isMe(by))log(`Hai eliminato ${p.name}${bomb}.`);
   else if(isMe(p))log(by?`${by.name} ti elimina${bomb}.`:'Sei saltato sulla tua bomba.');
   else log(by?`${by.name} elimina ${p.name}${bomb}.`:`${p.name} salta sulla propria bomba.`);
-  if(isMe(p)){toast('Sei stato eliminato');lastFocus=p.c}
+  if(isMe(p)){toast('Sei stato eliminato');lastFocus=p.c;if(topOn)leaveTop()}
   const o=p.obj;if(o.visible)await tween(420,k=>o.scale.setScalar(Math.max(.001,1-k)));
   o.parent&&o.parent.remove(o);
   if(by&&by.alive&&by!==p){by.kills++;promote(by)}
@@ -499,7 +541,7 @@ async function checkBombs(b){
   for(const p of alive()){if(p.b!==b||!B.has(p.c))continue;if(!groups.has(p.c))groups.set(p.c,[]);groups.get(p.c).push(p)}
   for(const[c,ps]of groups){
     const bm=B.get(c);B.delete(c);scene.remove(bm.mesh);
-    if(b===active)await boom(b,c);
+    if(b===active&&(!topOn||CELLS[c].n===topF))await boom(b,c);
     const owner=players[bm.owner];
     for(const p of ps){if(p.rank===5){if(seen(p))log(`${p.name}, da Re, resiste alla bomba.`);continue}await kill(p,owner!==p?owner:null,'bomba')}
   }
@@ -541,7 +583,8 @@ function applyDrops(d){
 /* twist preview: stickers of the layer glow yellow, an arrow (outside and inside) shows the direction */
 const twistViz=new THREE.Group();scene.add(twistViz);
 const twMat=new THREE.MeshBasicMaterial({color:'#ffd23f',transparent:true,opacity:.55,depthWrite:false});
-let twTiles=[];
+/* twArrows: [outside arrow, inside arrow]; in the free view the walls hide the other one, in the top view it is hidden here */
+let twTiles=[],twArrows=[];
 function arcArrow(R,tube){
   const g=new THREE.Group(),A=Math.PI*1.15;
   g.add(new THREE.Mesh(new THREE.TorusGeometry(R,tube,8,64,A),twMat));
@@ -557,7 +600,8 @@ function showTwist(tw){
   const G=new THREE.Group();G.position.setComponent(tw.ax,(tw.L-C0)*C);
   if(tw.ax===0)G.rotation.y=Math.PI/2;if(tw.ax===1)G.rotation.x=-Math.PI/2;
   const F=new THREE.Group();if(tw.d<0)F.rotation.x=Math.PI;
-  F.add(arcArrow(HALF*1.5,.14),arcArrow(HALF*.78,.07));G.add(F);twistViz.add(G);
+  twArrows=[arcArrow(HALF*1.5,.14),arcArrow(HALF*.78,.07)];
+  F.add(...twArrows);G.add(F);twistViz.add(G);
 }
 async function doTwist(tw){
   const perm=twistPerm(tw),objs=[];
@@ -583,7 +627,8 @@ function camGoal(){
   return n.clone().multiplyScalar(-3.2).addScaledVector(t,.8);
 }
 function camLimits(){
-  if(active){controls.minDistance=.4;controls.maxDistance=3.9;camera.fov=innerWidth<600?82:72}
+  if(topOn)camera.fov=innerWidth<600?72:60;
+  else if(active){controls.minDistance=.4;controls.maxDistance=3.9;camera.fov=innerWidth<600?82:72}
   else{controls.minDistance=13;controls.maxDistance=42;camera.fov=innerWidth<600?62:50}
   camera.updateProjectionMatrix();
 }
@@ -602,13 +647,82 @@ function focusIfHidden(){
   if(active?dir.dot(n)>-.3:dir.dot(n)<.35)camTo(650);
 }
 
+/* top view. The camera stands on the "up" side of your face and looks straight at its centre: outside it is above the face,
+   inside it is beyond the opposite wall and every sticker but your wall is clipped away, like a box with the lid off.
+   Pieces on the faces next to yours keep only their heads (the part more than HCUT from their face) and only near your
+   face (within HROW of it); pieces on the opposite face are clipped away entirely. Outside, your own face hides the rest. */
+const HCUT=.72,HROW=4.2;
+const lvlOf=b=>b?HALF-TH/2:HALF+TH/2;
+function topApply(){
+  const n=new THREE.Vector3(...topF),S=n.clone().multiplyScalar(lvlOf(topB));
+  /* aim a little below the centre so the face sits above the dock; only the framing moves, the camera stays on the axis */
+  camera.position.copy(S).addScaledVector(n,topB?-topDist:topDist);camera.up.copy(topUp);camera.lookAt(S.addScaledVector(topUp,-topDist*.09));
+}
+function fixUp(){
+  const n=new THREE.Vector3(...topF);topUp.addScaledVector(n,-topUp.dot(n));
+  if(topUp.lengthSq()<.01)topUp.set(0,Math.abs(n.y)<.9?1:0,Math.abs(n.y)<.9?0:-1);
+  topUp.normalize();
+}
+function fadeTo(v,ms){const el=$('fade'),a=+el.style.opacity||0;return tween(ms,k=>{el.style.opacity=a+(v-a)*k})}
+function enterTop(){
+  const h=human();topOn=true;camBusy++;controls.enabled=false;camAnim=false;
+  topF=CELLS[h.c].n;topB=active;fixUp();camLimits();topApply();
+}
+function leaveTop(){
+  topOn=false;camAnim=false;camera.up.set(0,1,0);$('fade').style.opacity=0;camLimits();controls.target.set(0,0,0);camTo(900);
+}
+/* follow your piece to another face or to the other skin: a quarter turn over the edge outside, a quick fade otherwise */
+async function topSync(){
+  const h=human();if(!topOn||!h.alive)return;
+  const F=CELLS[h.c].n,b=active,g=gid;if(F===topF&&b===topB)return;
+  const nO=new THREE.Vector3(...topF),nN=new THREE.Vector3(...F),side=F!==topF&&nO.dot(nN)>-.5;
+  if(b===topB&&!b&&side){
+    const q=new THREE.Quaternion().setFromUnitVectors(nO,nN),qk=new THREE.Quaternion(),pos0=camera.position.clone(),up0=topUp.clone(),S0=nO.clone().multiplyScalar(lvlOf(0)),S=new THREE.Vector3();
+    camAnim=true;topF=F;
+    await tween(650,k=>{if(!camAnim)return;qk.identity().slerp(q,ease(k));camera.position.copy(pos0).applyQuaternion(qk);camera.up.copy(up0).applyQuaternion(qk);camera.lookAt(S.copy(S0).applyQuaternion(qk))});
+    if(g!==gid||!topOn)return;
+    topUp.copy(up0).applyQuaternion(q);camAnim=false;
+  }else{
+    await fadeTo(1,170);
+    if(g!==gid||!topOn){$('fade').style.opacity=0;return}
+    if(side)topUp.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(nO,nN));
+    topF=F;topB=b;fixUp();topApply();
+    await fadeTo(0,230);
+  }
+}
+const KEEPNONE=new THREE.Plane(new THREE.Vector3(1,0,0),-1e6),slab=new THREE.Plane(),_u=new THREE.Vector3(),_n=new THREE.Vector3();
+let visTop=false;
+function updateTopVis(){
+  if(!topOn){
+    if(visTop){visTop=false;tileClip.length=0;players.forEach(p=>{p.clip.length=0;p.lab.visible=true});bombs.forEach(B=>B.forEach(bm=>{bm.mesh.visible=bm.owner===me}))}
+    return;
+  }
+  visTop=true;
+  const F=topF,fa=axisOf(F),lvl=lvlOf(topB);_n.set(F[0],F[1],F[2]);
+  tileClip.length=0;if(topB)tileClip.push(slab.set(_n,-(lvl-.3)));
+  for(const p of players){
+    if(!p.alive)continue;
+    p.clip.length=0;
+    if(isMe(p)){p.lab.visible=true;continue}
+    /* which face the piece stands on right now, from its orientation (so it also works mid-move) */
+    _u.set(0,1,0).applyQuaternion(p.obj.quaternion);
+    let k=0;for(let i=1;i<3;i++)if(Math.abs(_u.getComponent(i))>Math.abs(_u.getComponent(k)))k=i;
+    const s=Math.sign(_u.getComponent(k)),m=p.b?-s:s;
+    if(k===fa){const mine=m===F[k];p.lab.visible=mine;if(!mine)p.clip.push(KEEPNONE);continue}
+    p.lab.visible=false;
+    const U=new THREE.Vector3();U.setComponent(k,s);
+    p.clip.push(p.hp.set(U,-((p.b?-1:1)*lvlOf(p.b)+HCUT)),p.cp.set(_n,-(lvl-HROW)));
+  }
+  bombs.forEach((B,b)=>B.forEach((bm,c)=>{bm.mesh.visible=bm.owner===me&&b===topB&&CELLS[c].n===F}));
+}
+
 /* turn flow */
 function startTurn(){
   turn++;phase='play';submitted=false;sel={move:null,bomb:null};mode='move';
   nextTw={ax:rnd(3),L:rnd(N),d:rnd(2)?1:-1};showTwist(nextTw);
   const h=human();timeLeft=h.alive?turnTime():1.3;
-  reach=h.alive?[...moves(h,occMap(h.b)).keys()]:[];
-  if(h.alive){showMarkers();focusIfHidden()}
+  reachMap=h.alive?moves(h,occMap(h.b)):new Map();reach=[...reachMap.keys()];
+  if(h.alive){showMarkers();if(!topOn)focusIfHidden()}
   hud();
   if(net==='host')hostTurn();
 }
@@ -636,15 +750,19 @@ async function resolve(m){
   for(const p of alive())acts.set(p,p.human?legal(p,A[p.id],occs[p.b]):botDecide(p,occs[p.b]));
   await Promise.all(alive().map(p=>{
     const a=acts.get(p);if(a.move==null)return null;
-    const path=moves(p,occs[p.b]).get(a.move)||[a.move];
+    const path=(moves(p,occs[p.b]).get(a.move)||{path:[a.move]}).path;
     const pr=moveAnim(p,path,p.rank===1?2.2:.35);p.c=a.move;return pr;
   }));
+  if(g!==gid)return;
+  await topSync();
   if(g!==gid)return;
   for(const p of alive()){const a=acts.get(p);if(a.bomb!=null)placeBomb(p.b,a.bomb,p)}
   await checkBombs(0);await checkBombs(1);
   await collisions();
   if(g!==gid||end())return;
   await doTwist(nextTw);nextTw=null;
+  if(g!==gid)return;
+  await topSync();
   if(g!==gid)return;
   await flip();
   if(g!==gid)return;
@@ -673,7 +791,7 @@ async function flip(){
   if(!swapped)for(const p of al){p.b=1-p.b;place(p.obj,p.c,p.b)}
   for(const p of al)p.obj.scale.setScalar(1);
   active=1-active;
-  await camTo(1100);
+  if(topOn)await topSync();else await camTo(1100);
   hud();
 }
 function end(){
@@ -701,7 +819,10 @@ async function launch(m){
   const g=gid;$('zoneOv').hidden=true;phase='busy';tintZone(-1);applyDrops(m.drop);hud();
   const Z=m.zones||{},taken=new Set();
   players.forEach(p=>{const z=p.human&&Z[p.id]!=null?Math.min(5,Math.max(0,Z[p.id]|0)):rnd(6);let c;do{c=FACECELLS[z][rnd(N*N)]}while(taken.has(p.b+':'+c));taken.add(p.b+':'+c);p.c=c});
+  /* top view: jump to your face now; only the pieces landing on it fly in, the others are simply there */
+  if(viewMode==='top'){await fadeTo(1,180);if(g!==gid)return;enterTop();fadeTo(0,260)}
   await Promise.all(players.map(async(p,i)=>{
+    if(topOn&&CELLS[p.c].n!==topF){scene.add(p.obj);p.obj.visible=seen(p);place(p.obj,p.c,p.b);return}
     await sleep(i*180);if(g!==gid)return;
     scene.add(p.obj);p.obj.visible=seen(p);
     const P=pose(p.c,p.b),from=p.b?new THREE.Vector3():CEN[p.c].clone().addScaledVector(P.up,26),spin=new THREE.Quaternion();
@@ -710,7 +831,7 @@ async function launch(m){
   if(g!==gid)return;
   await sleep(300);if(g!==gid)return;
   log(`Tutti lanciati. Quelli partiti da ${active?'fuori':'dentro'} non li vedrai.`);
-  await camTo(900);
+  if(!topOn)await camTo(900);
   if(g!==gid)return;
   startTurn();
 }
@@ -727,7 +848,7 @@ for(const[f,x,y]of NET){
   const t=document.createElementNS(ns,'text');t.setAttribute('x',x*60+30);t.setAttribute('y',y*60+35);t.setAttribute('text-anchor','middle');
   t.setAttribute('fill',f===5?'#fff':'#0a0c1c');t.setAttribute('font-size','11');t.setAttribute('font-weight','700');t.setAttribute('pointer-events','none');t.textContent=FACES[f].name;zs.appendChild(t);
 }}
-function tintZone(z){clearMarkers();if(z<0)return;const m=markMat('#ffd23f',.85);FACECELLS[z].forEach(c=>markAt(c,active,.03,[mesh(discG,m,4)]))}
+function tintZone(z){clearMarkers();if(z<0)return;const m=markMat('#ffd23f',.85);FACECELLS[z].forEach(c=>markAt(pose(c,active,.03),[mesh(discG,m,4)]))}
 function pickZone(z){
   if(phase!=='zone')return;
   if(net==='solo'){queue(()=>launch({zones:{[me]:z}}));return}
@@ -736,6 +857,7 @@ function pickZone(z){
 }
 function zoneText(){
   const h=human(),mates=players.filter(p=>p!==h&&p.cohort===h.cohort),hum=mates.filter(p=>p.human).length,far=NP-1-mates.length;
+  $('viewRule').hidden=viewMode!=='top';
   $('zoneTxt').textContent=`Tocca una faccia: la casella esatta è a sorte, mai occupata. Il tuo pezzo ha l'anello bianco alla base. Parti da ${h.cohort?'dentro':'fuori'} il cubo con ${hum?`${hum} ${hum>1?'giocatori':'giocatore'} e `:''}${mates.length-hum} bot; altri ${far} partono dall'altro lato e, scambiandovi a ogni turno, non li vedrai mai.`;
 }
 
@@ -746,14 +868,24 @@ $('bGo').addEventListener('click',()=>submitAct());
 $('bAgain').addEventListener('click',()=>{if(net==='host')hostStart();else if(net==='solo')startGame(newSeed(),soloRoster)});
 $('bWatch').addEventListener('click',()=>{$('endOv').hidden=true});
 $('bMenu').addEventListener('click',()=>leave());
-const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null;
-canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let down=null,drag=null;
+canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];drag=[e.clientX,e.clientY]});
+/* top view: dragging turns the view around your face, the wheel zooms (the camera never leaves the face's axis) */
+canvas.addEventListener('pointermove',e=>{
+  if(!drag||!topOn||camAnim)return;
+  const dx=e.clientX-drag[0];drag=[e.clientX,e.clientY];
+  topUp.applyAxisAngle(new THREE.Vector3(...topF).multiplyScalar(topB?-1:1),-dx*.006);
+});
+addEventListener('pointerup',()=>{drag=null});
+canvas.addEventListener('wheel',e=>{if(!topOn)return;e.preventDefault();topDist=Math.min(32,Math.max(11,topDist*(1+e.deltaY*.0012)))},{passive:false});
 canvas.addEventListener('pointerup',e=>{
   if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>7)return;down=null;
   const h=human();if(phase!=='play'||!h||!h.alive)return;
   const rc=canvas.getBoundingClientRect();ndc.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);
-  ray.setFromCamera(ndc,camera);const hit=ray.intersectObjects(tileMeshes)[0];if(!hit)return;
-  const c=hit.object.userData.tile.cell;if(!reach.includes(c))return;
+  /* free view: the nearest sticker or marker (a marker on the far side of the cube is behind a sticker);
+     top view: markers only, some of them float past the edge of your face */
+  ray.setFromCamera(ndc,camera);const hit=ray.intersectObjects(topOn?hits:hits.concat(tileMeshes))[0];if(!hit)return;
+  const c=hit.object.userData.cell!=null?hit.object.userData.cell:hit.object.userData.tile.cell;if(!reach.includes(c))return;
   const king=h.rank===5;
   if(mode==='move'){sel.move=sel.move===c?null:c;if(!king)sel.bomb=null;else if(sel.bomb===c)sel.bomb=null}
   else{
@@ -770,6 +902,7 @@ function startGame(seed,roster){
   bombs.forEach(B=>B.forEach(bm=>scene.remove(bm.mesh)));bombs=[new Map(),new Map()];clearMarkers();
   tiles.forEach(t=>{t.cell=t.home;placeTile(t)});nextTw=null;showTwist(null);
   turn=0;spectate=false;submitted=false;logs=[];
+  topOn=false;topF=null;camAnim=false;camera.up.set(0,1,0);$('fade').style.opacity=0;reachMap=new Map();reach=[];
   const names=new Map(roster.map(r=>[r.slot,r.name]));
   players=NAMES.map((_,i)=>makePlayer(i,names.get(i)));
   active=human().b;
@@ -801,7 +934,7 @@ function sendPick(k,i){if(net==='host')hostPick(k,i);else send({t:'pick',k,i})}
 function onMsg(m){
   if(!m||typeof m!=='object')return;
   if(m.t==='lobby')showRoom(m);
-  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;startGame(m.seed,m.roster)}
+  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
   else if(m.t==='zones')queue(()=>launch(m));
   else if(m.t==='acts')queue(()=>resolve(m));
   else if(m.t==='pick'){if(!picks.has(m.k)){picks.set(m.k,m.i);const w=waiters.get(m.k);if(w){waiters.delete(m.k);w(m.i)}}}
@@ -828,7 +961,7 @@ function freeSlot(){for(let i=1;i<NP;i++)if(!members.has(i)&&!inGame.has(i))retu
 function sendLobby(){
   const list=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   const playing=inGame.size>0&&phase!=='over';
-  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
+  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
 }
 function hostRecv(c,d){
   c.seen=Date.now();
@@ -871,7 +1004,7 @@ function hostStart(){
   const roster=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   inGame=new Set(roster.map(r=>r.slot));
   const seed=newSeed();
-  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
+  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
   hostCollect('zone','zone'+gameNo,roster.map(r=>r.slot),25000);
 }
 
@@ -915,13 +1048,15 @@ function showRoom(m){
     dot.className='dot';dot.style.background=COLS[x.slot]||'#fff';n.textContent=x.name;sm.textContent=[x.slot===0?'host':'',x.slot===m.you?'tu':''].filter(Boolean).join(' · ');
     li.append(dot,n,sm);ul.appendChild(li)});
   $('bStart').hidden=net!=='host';
+  if(net==='guest')viewMode=m.view==='top'?'top':'free';
+  viewUI();
   if(net==='host'&&phase==='menu')lobStatus(`${m.list.length} di ${NP} giocatori. I posti vuoti li prendono i bot.`);
   if(net==='guest'&&phase==='menu')lobStatus(m.playing?'Partita in corso: entri dalla prossima.':"Aspetta che l'host inizi la partita.");
 }
 function leave(stay){
   leaving=true;try{peer&&peer.destroy()}catch(e){}
   peer=null;conn=null;members.clear();inGame=new Set();net='solo';
-  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;return}
+  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;viewMode=savedView();viewUI();return}
   location.href=location.pathname;
 }
 $('bSolo').addEventListener('click',()=>{net='solo';me=0;soloRoster=[{slot:0,name:'Tu'}];startGame(newSeed(),soloRoster)});
@@ -932,6 +1067,20 @@ $('bStart').addEventListener('click',()=>{if(net==='host'&&members.size)hostStar
 $('bLeave').addEventListener('click',()=>leave());
 $('bCopy').addEventListener('click',async()=>{const u=roomLink();try{await navigator.clipboard.writeText(u);lobStatus('Link copiato: '+u)}catch(e){lobStatus('Copia questo link: '+u)}});
 try{$('inName').value=localStorage.getItem('cubo-name')||localStorage.getItem('ca-name')||''}catch(e){}
+/* view choice: the host's choice holds for the whole room (it only changes what each screen shows, not the simulation) */
+const VIEWTXT={free:'Vedi tutto il cubo e lo giri come vuoi.',top:'Vedi solo la tua faccia, dall’alto: dei pezzi sulle facce vicine spuntano solo le teste.'};
+function viewUI(){
+  const guest=net==='guest';
+  document.querySelectorAll('#viewSeg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===viewMode));
+  $('viewSeg').hidden=guest&&!$('lobRoom').hidden;
+  $('viewNote').textContent=(guest&&!$('lobRoom').hidden?'Scelta dall’host. ':'')+VIEWTXT[viewMode];
+}
+document.querySelectorAll('#viewSeg button').forEach(b=>b.addEventListener('click',()=>{
+  if(net==='guest')return;
+  viewMode=b.dataset.v==='top'?'top':'free';try{localStorage.setItem('cubo-view',viewMode)}catch(e){}
+  viewUI();if(net==='host')sendLobby();
+}));
+viewUI();
 {const q=new URLSearchParams(location.search).get('stanza');if(q){$('inCode').value=q.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);lobStatus('Scrivi il tuo nome e premi Entra.')}}
 addEventListener('beforeunload',()=>{leaving=true;try{peer&&peer.destroy()}catch(e){}});
 
@@ -950,8 +1099,10 @@ function loop(now){
   bombs.forEach(B=>B.forEach(bm=>{bm.mesh.children[2].scale.setScalar(1+.35*Math.sin(now/120))}));
   const pz=1+.08*Math.sin(now/220);mk.children.forEach(m=>{if(m.userData.pulse)m.scale.setScalar(pz)});
   const gl=.22+.16*Math.sin(now/260);twTiles.forEach(t=>{t.top.emissive.setRGB(gl,gl*.8,0);t.bot.emissive.setRGB(gl,gl*.8,0)});
-  controls.autoRotate=phase==='menu';
-  if(controls.enabled)controls.update();
+  updateTopVis();
+  if(twArrows.length){twArrows[0].visible=!topOn||!topB;twArrows[1].visible=!topOn||!!topB}
+  if(topOn){if(!camAnim)topApply()}
+  else{controls.autoRotate=phase==='menu';if(controls.enabled)controls.update()}
   renderer.render(scene,camera);requestAnimationFrame(loop);
 }
 setInterval(()=>{const n=performance.now();if(document.hidden||n-lastFrame>300)tick(n)},250);

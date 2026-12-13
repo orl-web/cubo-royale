@@ -17,6 +17,9 @@ Prototipo giocabile di "Cubo Royale": variante di Catapulta ad anello (`Desktop\
 - Rotazioni: `nextTw={ax,L,d}` scelto in `startTurn` con `rnd` (uguale su tutti i client). `twistPerm` dà la permutazione delle caselle; `doTwist` anima e poi rimappa adesivi (`tiles[].cell`), pezzi (`p.c`) e bombe.
 - `pose(c,b)`: posizione e orientamento di un pezzo; dentro il cubo l'"alto" è verso il centro.
 - Camera: fuori orbita attorno al cubo, dentro sta vicino al centro e guarda la parete del giocatore (`camGoal`, `camTo`, `camLimits`).
+- Visuale "Solo la tua faccia" (`viewMode='top'`, attiva quando `topOn`): la camera sta sull'asse della faccia del giocatore (`topF`, lato `topB`) e guarda dritta (`topApply`); OrbitControls è spento, trascinamento e rotellina cambiano `topUp` e `topDist`. Dentro, la camera è oltre la parete opposta e `tileClip` ritaglia tutte le caselle tranne la parete del giocatore. `updateTopVis` gira a ogni frame: i pezzi sulle facce vicine tengono solo la testa (`HCUT`) e solo vicino alla faccia (`HROW`), quelli sulla faccia opposta spariscono, le etichette restano solo sulla tua faccia. `topSync` segue il pezzo su un'altra faccia (quarto di giro fuori, dissolvenza negli altri casi).
+- `moves()` restituisce `Map(casella → {path, off})`: `off` è la posizione della casella sul piano della faccia di partenza, con il cubo aperto lungo la mossa. `markPose` la usa per disegnare oltre il bordo le caselle su altre facce; il tocco sceglie tramite i dischi invisibili `hits`.
+- La visuale cambia solo quello che si vede, non la simulazione: online viaggia nei messaggi `lobby` e `start` (`view`) e la sceglie l'host.
 - Flusso del turno in `resolve(m)`: decisioni → movimenti → bombe → `checkBombs` → `collisions` → `doTwist` → `flip` (scontri nella parete, passaggio dall'altro lato) → `checkBombs` → `collisions` → `startTurn`.
 
 ## Online (lockstep)
