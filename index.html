@@ -6,7 +6,7 @@
 <title>Cubo Royale</title>
 <meta name="claude:search" content="Prototipo giocabile in 3D di un battle royale a turni con le mosse degli scacchi sulla superficie di un cubo cavo 5x5 che ruota a strati come un cubo magico. Un gruppo gioca fuori, l'altro dentro; a ogni turno uno strato gira portandosi dietro pezzi e bombe, poi tutti attraversano la parete. C'è anche una versione in cui si gioca solo fuori, tutti sulla stessa superficie. Le mosse continuano oltre gli spigoli sulle facce vicine. Ogni eliminazione fa salire di grado fino al Re.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Patrick+Hand&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion: a game, a twisting toy cube floating in a night void
    IDEA a hollow puzzle cube: chessboard stickers outside, dark glass inside
@@ -66,7 +66,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .row button{flex:1 1 140px;min-height:48px;border-radius:12px;border:0;font-weight:700;background:var(--ink);color:#10132a}
 .row button.alt{background:rgba(255,255,255,.08);color:var(--ink);border:1px solid var(--line)}
 .rps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.rps button{min-height:70px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:700;font-size:16px}
+.rps button{min-height:96px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);font-weight:700;font-size:16px}
 .rps button:hover{background:rgba(255,255,255,.14)}
 .toast{position:fixed;z-index:4;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);background:var(--ink);color:#10132a;font-weight:700;padding:10px 18px;border-radius:99px;white-space:nowrap;transition:opacity .3s;opacity:0;pointer-events:none}
 .toast.show{opacity:1}
@@ -85,8 +85,42 @@ button{font:inherit;color:inherit;cursor:pointer}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
 .seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700}
 .seg button[aria-checked=true]{background:var(--ink);color:#10132a}
+.seg.three{grid-template-columns:repeat(3,1fr)}
 .seg button:disabled{cursor:default}
 .xr summary{cursor:pointer;color:var(--ink)}
+/* theme "Scacchi disegnati": ink on paper */
+body.ink{--bg:#efe8d6;--ink:#1d1c1a;--panel:rgba(251,247,236,.94);--line:rgba(29,28,26,.38);--muted:#5d5848;color-scheme:light;font-family:'Patrick Hand',Inter,sans-serif;font-size:17px}
+body.ink .top h1,body.ink .card h2{font-family:'Patrick Hand',cursive;font-weight:400;letter-spacing:0}
+body.ink .card{background:#fbf7ec;border:2px solid #1d1c1a;box-shadow:4px 5px 0 rgba(29,28,26,.85)}
+body.ink .players,body.ink .dock{border:2px solid #1d1c1a;box-shadow:3px 4px 0 rgba(29,28,26,.8)}
+body.ink .ov{background:rgba(239,232,214,.55)}
+body.ink .pill{background:#1d1c1a;color:#fbf7ec}
+body.ink .pill.inner{background:#6a4fd6;color:#fff}
+body.ink .pill.tw{background:#fff3c4;color:#6b5200;border-color:#b38f00}
+body.ink .ladder span.on,body.ink .seg button[aria-checked=true],body.ink .acts #bGo,body.ink .toast,body.ink .row button:not(.alt){color:#fbf7ec}
+body.ink .ladder span,body.ink .acts button,body.ink .rps button,body.ink .seg,body.ink .vs .fig{background:rgba(29,28,26,.06)}
+body.ink .acts button,body.ink .rps button{border:2px solid rgba(29,28,26,.55)}
+body.ink .ladder span.on{background:#1d1c1a}
+body.ink .timer,body.ink .dbar{background:rgba(29,28,26,.14)}
+body.ink .pl.me{background:rgba(29,28,26,.08)}
+body.ink .log div{background:rgba(251,247,236,.88)}
+body.ink input{background:#fffdf6;color:#1d1c1a}
+/* duel: the three figures */
+.rps button{display:grid;place-items:center;gap:2px;padding:8px 4px}
+.rps svg{width:74px;height:74px}
+.rps span{font-size:12px;color:var(--muted);font-weight:600}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;text-align:center}
+.vs .fig{width:104px;height:104px;margin:0 auto 6px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.06);border:4px solid transparent;transition:transform .3s,opacity .3s,border-color .3s,box-shadow .3s;font:400 46px/1 'Russo One',sans-serif;color:var(--muted)}
+.vs .fig svg{width:82px;height:82px}
+.vs .fig.wait{animation:bob .7s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-6px)}}
+.vs b{font-size:14px}
+.vs .mid{font:400 24px/1 'Russo One',sans-serif;color:var(--muted)}
+.vs .win .fig{border-color:var(--go);transform:scale(1.14);box-shadow:0 0 0 8px rgba(61,220,132,.22)}
+.vs .lose .fig{border-color:var(--bomb);opacity:.45;transform:scale(.84) rotate(-10deg)}
+.vs .tie .fig{border-color:var(--tw)}
+.dbar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.dbar i{display:block;height:100%;width:100%;background:var(--tw)}
 .xr label{display:flex;gap:8px;align-items:flex-start;line-height:1.35;cursor:pointer}
 .xr input{all:revert;width:16px;height:16px;flex:none;margin:1px 0 0;accent-color:#5dffa0}
 .xr input:disabled+*,.xr input:disabled{cursor:default}
@@ -147,6 +181,13 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div class="row"><button id="bStart">Inizia la partita</button><button class="alt" id="bCopy">Copia il link</button><button class="alt" id="bLeave">Esci</button></div>
     </div>
     <div class="lob">
+      <div class="fld">Difficoltà
+        <div class="seg three" id="diffSeg" role="radiogroup" aria-label="Difficoltà">
+          <button role="radio" data-v="base" aria-checked="true">Base</button>
+          <button role="radio" data-v="mid" aria-checked="false">Medio</button>
+          <button role="radio" data-v="exp" aria-checked="false">Esperto</button>
+        </div>
+      </div>
       <div class="fld">Partita
         <div class="seg" id="gameSeg" role="radiogroup" aria-label="Partita">
           <button role="radio" data-v="both" aria-checked="true">Fuori e dentro</button>
@@ -160,12 +201,17 @@ button{font:inherit;color:inherit;cursor:pointer}
         </div>
       </div>
       <details class="fld xr" id="xrBox"><summary>Regole extra <span id="xrN"></span></summary>
-        <label><input type="checkbox" data-r="lim"> Massimo 3 bombe a testa: quando una esplode ne puoi piazzare un’altra</label>
         <label><input type="checkbox" data-r="back"> Niente passi indietro: non puoi tornare sulle caselle della tua ultima mossa</label>
         <label><input type="checkbox" data-r="force"> Obbligo di agire: muovi o piazzi una bomba, se non scegli ti muovi a caso</label>
         <label><input type="checkbox" data-r="swap"> Bomba su bomba: chi la piazza per ultimo se la prende</label>
         <label><input type="checkbox" data-r="path"> Bombe sul percorso: esplodono anche se ci passi sopra (il Cavallo salta)</label>
       </details>
+      <div class="fld">Colori
+        <div class="seg" id="themeSeg" role="radiogroup" aria-label="Colori">
+          <button role="radio" data-v="night" aria-checked="true">Notte</button>
+          <button role="radio" data-v="ink" aria-checked="false">Scacchi disegnati</button>
+        </div>
+      </div>
       <div class="fld">Visuale
         <div class="seg" id="viewSeg" role="radiogroup" aria-label="Visuale">
           <button role="radio" data-v="free" aria-checked="true">Cubo intero</button>
@@ -201,9 +247,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div class="ov" id="duelOv" hidden>
   <div class="card">
     <h2 id="duelTitle">Sfida</h2>
+    <div class="vs" aria-live="polite">
+      <div id="vsMe"><div class="fig"></div><b>Tu</b></div>
+      <div class="mid" id="vsMid">VS</div>
+      <div id="vsThem"><div class="fig"></div><b id="vsName"></b></div>
+    </div>
     <p id="duelMsg">Scegli.</p>
-    <div class="rps">
-      <button data-i="0">Sasso</button><button data-i="1">Carta</button><button data-i="2">Forbici</button>
+    <div class="dbar" id="duelBarBox"><i id="duelBar"></i></div>
+    <div class="rps" id="rpsBtns">
+      <button data-i="0" aria-label="Sasso"></button><button data-i="1" aria-label="Carta"></button><button data-i="2" aria-label="Forbici"></button>
     </div>
   </div>
 </div>
@@ -274,6 +326,10 @@ const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
 renderer.localClippingEnabled=true;
+/* colour theme: 'night' = coloured faces in the dark; 'ink' = black and white chessboard drawn by hand on paper.
+   Only the look: each player picks their own, it is saved locally and never travels. */
+const savedTheme=()=>{try{return localStorage.getItem('cubo-theme')==='ink'?'ink':'night'}catch(e){return'night'}};
+let theme=savedTheme(),stars=null;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#0a0c1c');
 scene.fog=new THREE.Fog('#0a0c1c',40,95);
@@ -286,7 +342,7 @@ const sun=new THREE.DirectionalLight('#fff1d6',.7);sun.position.set(12,28,14);sc
 const sun2=new THREE.DirectionalLight('#b8c8ff',.35);sun2.position.set(-14,-10,-12);scene.add(sun2);
 const core=new THREE.PointLight('#d8d0ff',.9,0);scene.add(core);
 {const n=700,a=new Float32Array(n*3);for(let i=0;i<n;i++){const v=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).normalize().multiplyScalar(80+Math.random()*30);a.set([v.x,v.y,v.z],i*3)}
-const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:'#9fb0ff',size:.3})))}
+const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));stars=new THREE.Points(g,new THREE.PointsMaterial({color:'#9fb0ff',size:.3}));scene.add(stars)}
 
 /* poses: a piece stands on cell c of skin b, its "up" is the outward normal outside and the inward one inside */
 const Y=new THREE.Vector3(0,1,0);
@@ -304,16 +360,41 @@ const tiles=CELLS.map((cell,c)=>{
   const top=new THREE.MeshStandardMaterial({color:col,roughness:.5,metalness:.05,clippingPlanes:tileClip});
   const bot=new THREE.MeshStandardMaterial({color:col.clone().lerp(new THREE.Color('#1a1d3a'),.62),roughness:.6,clippingPlanes:tileClip});
   const mesh=new THREE.Mesh(tileGeo,[sideMat,sideMat,top,bot,sideMat,sideMat]);
-  const t={mesh,home:c,cell:c,top,bot};mesh.userData.tile=t;scene.add(mesh);return t;
+  const t={mesh,home:c,cell:c,top,bot,night:top.color.clone(),nightB:bot.color.clone()};mesh.userData.tile=t;scene.add(mesh);return t;
 });
 const tileMeshes=tiles.map(t=>t.mesh);
 function placeTile(t){t.mesh.position.copy(CEN[t.cell]);t.mesh.quaternion.setFromUnitVectors(Y,new THREE.Vector3(...CELLS[t.cell].n))}
 tiles.forEach(placeTile);
+/* ink theme: paper squares with pencil strokes and charcoal squares with hatching, each with a wobbly pen border */
+function inkTex(dark,seed){
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  let s=seed*7919%233280;const r=()=>(s=(s*9301+49297)%233280)/233280;
+  x.fillStyle=dark?'#2b2a27':'#f7f2e4';x.fillRect(0,0,128,128);x.lineCap='round';
+  if(dark){x.strokeStyle='rgba(255,248,230,.17)';x.lineWidth=1.7;for(let i=-128;i<128;i+=9){x.beginPath();x.moveTo(i+r()*3,130);x.lineTo(i+130+r()*3,-2);x.stroke()}}
+  else{x.strokeStyle='rgba(70,62,48,.11)';x.lineWidth=1.3;for(let i=0;i<12;i++){const y=r()*128;x.beginPath();x.moveTo(r()*24,y);x.lineTo(104+r()*24,y+r()*10-5);x.stroke()}}
+  x.strokeStyle='#1b1a18';x.lineWidth=3;
+  for(let k=0;k<2;k++){const j=()=>r()*4-2;x.beginPath();[[6,6],[122,6],[122,122],[6,122],[6,6]].forEach(([a,b],i)=>i?x.lineTo(a+j(),b+j()):x.moveTo(a+j(),b+j()));x.stroke()}
+  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t;
+}
+const INK={light:[1,2,3,4].map(i=>inkTex(false,i)),dark:[5,6,7,8].map(i=>inkTex(true,i))};
+function applyTheme(){
+  const ink=theme==='ink',bg=ink?'#efe8d6':'#0a0c1c';
+  document.body.classList.toggle('ink',ink);
+  scene.background.set(bg);scene.fog.color.set(bg);stars.visible=!ink;
+  sideMat.color.set(ink?'#1b1a18':'#14172c');
+  tiles.forEach(t=>{
+    const cl=CELLS[t.home],tx=ink?((cl.u+cl.v)%2?INK.dark:INK.light)[t.home%4]:null;
+    t.top.map=tx;t.bot.map=tx;t.top.emissiveMap=tx;t.top.emissive.set(ink?'#ffffff':'#000000');t.top.emissiveIntensity=ink?.42:1;
+    if(ink){t.top.color.set('#ffffff');t.bot.color.set('#9d988a')}else{t.top.color.copy(t.night);t.bot.color.copy(t.nightB)}
+    t.top.needsUpdate=t.bot.needsUpdate=true;
+  });
+  players.forEach(p=>{setPieceMesh(p);p.obj.remove(p.lab);p.lab=label(p.name,p.color);p.obj.add(p.lab)});
+}
 
 /* pieces */
 function lathe(pts,mat){return new THREE.Mesh(new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),28),mat)}
-function makePiece(rank,color){
-  const g=new THREE.Group(),mat=new THREE.MeshStandardMaterial({color,roughness:.35,metalness:.15});
+function makePiece(rank,color,mine){
+  const ink=theme==='ink',g=new THREE.Group(),mat=ink?new THREE.MeshToonMaterial({color:mine?'#f7f3e8':'#2c2b29'}):new THREE.MeshStandardMaterial({color,roughness:.35,metalness:.15});
   const add=(m,y)=>{m.position.y+=y||0;g.add(m);return m};
   const body=h=>lathe([[0,0],[.56,0],[.56,.14],[.42,.22],[.27,.34],[.19,h*.62],[.3,h],[0,h]],mat);
   const sph=r=>new THREE.Mesh(new THREE.SphereGeometry(r,20,14),mat);
@@ -327,13 +408,17 @@ function makePiece(rank,color){
     for(let i=0;i<6;i++){const b=add(sph(.08),1.34);b.position.x=Math.cos(i*Math.PI/3)*.27;b.position.z=Math.sin(i*Math.PI/3)*.27}add(sph(.13),1.42)}
   if(rank===5){add(body(1.22));add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.24,.2,20),mat),1.32);
     add(new THREE.Mesh(new THREE.BoxGeometry(.11,.52,.11),mat),1.7);add(new THREE.Mesh(new THREE.BoxGeometry(.36,.11,.11),mat),1.78)}
-  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.05,28),new THREE.MeshBasicMaterial({color:'#0a0c1c'}));foot.position.y=.02;g.add(foot);
+  if(ink){const ol=new THREE.MeshBasicMaterial({color:mine?'#141312':'#f3eee0',side:THREE.BackSide});
+    [...g.children].forEach(m=>{const o=new THREE.Mesh(m.geometry,ol);o.position.copy(m.position);o.rotation.copy(m.rotation);o.scale.copy(m.scale).multiplyScalar(1.08);g.add(o)})}
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.05,28),new THREE.MeshBasicMaterial({color:ink?color:'#0a0c1c'}));foot.position.y=.02;g.add(foot);
   return g;
 }
 function label(txt,col){
   const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');
-  x.fillStyle='rgba(10,12,28,.8)';x.fillRect(40,8,176,48);x.fillStyle=col;x.fillRect(40,52,176,4);
-  x.font='700 30px Inter, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.fillText(txt,128,32,168);
+  const ink=theme==='ink';
+  if(ink){x.fillStyle='rgba(251,247,236,.94)';x.fillRect(40,8,176,48);x.strokeStyle='#1d1c1a';x.lineWidth=3;x.strokeRect(41.5,9.5,173,45);x.fillStyle=col;x.fillRect(42,48,172,6)}
+  else{x.fillStyle='rgba(10,12,28,.8)';x.fillRect(40,8,176,48);x.fillStyle=col;x.fillRect(40,52,176,4)}
+  x.font=ink?'32px "Patrick Hand", Inter, sans-serif':'700 30px Inter, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle=ink?'#1d1c1a':'#fff';x.fillText(txt,128,31,168);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true}));
   sp.scale.set(2,.5,1);sp.position.y=2.3;sp.renderOrder=9;return sp;
 }
@@ -360,13 +445,21 @@ let atkMode=savedAtk(),atkG=false;
 /* extra rules, ticked in the lobby (online the host's choice), fixed for the game in progress in R:
    lim = at most 3 live bombs each; back = you cannot land on the cells of your last move; force = you must move or
    place a bomb (no choice = a random move, drawn with rnd so every client agrees); swap = a bomb placed on a bomb
-   takes it over; path = bombs on the cells a piece slides through go off too (the Knight jumps over them). */
-const XR=['lim','back','force','swap','path'];
+   takes it over; path = bombs on the cells a piece slides through go off too (the Knight jumps over them);
+   hide = the twisting layer still glows, but no arrow shows which way it turns. */
+const XR=['back','force','swap','path'];
+/* difficulty, chosen in the lobby (host's choice online), fixed for the game in DF:
+   base = bombs without limit and the twist arrow; mid = at most 6 live bombs each, arrow; exp = at most 3, no arrow
+   (the layer still glows, the direction is a surprise) */
+const DIFF={base:{cap:Infinity,arrow:true,name:'Base'},mid:{cap:6,arrow:true,name:'Medio'},exp:{cap:3,arrow:false,name:'Esperto'}};
+const cleanDiff=v=>DIFF[v]?v:'base';
+const savedDiff=()=>{try{return cleanDiff(localStorage.getItem('cubo-diff'))}catch(e){return'base'}};
+let diff=savedDiff(),DF=DIFF.base;
 function cleanRules(o){const r={};XR.forEach(k=>r[k]=!!(o&&o[k]));return r}
 const savedRules=()=>{try{return cleanRules(JSON.parse(localStorage.getItem('cubo-rules')||'{}'))}catch(e){return cleanRules({})}};
 let rules=savedRules(),R=cleanRules({});
 const bombsOf=p=>{let n=0;bombs.forEach(B=>B.forEach(bm=>{if(bm.owner===p.id)n++}));return n};
-const bombFull=p=>R.lim&&bombsOf(p)>=3;
+const bombFull=p=>bombsOf(p)>=DF.cap;
 let viewMode=savedView(),topOn=false,topF=null,topB=0,topDist=17,camAnim=false,reachMap=new Map(),hits=[];
 const topUp=new THREE.Vector3(0,1,0);
 const picks=new Map(),waiters=new Map();
@@ -378,7 +471,7 @@ const turnTime=()=>Math.min(20,8+2*Math.floor((turn-1)/3));
 const queue=f=>{const g=gid;chain=chain.then(()=>g===gid?f():null).catch(e=>console.error(e))};
 
 /* p.clip: this piece's clipping planes (the top view keeps only the heads of pieces on the faces next to yours) */
-function setPieceMesh(p){if(p.piece)p.obj.remove(p.piece);p.piece=makePiece(p.rank,p.color);p.piece.traverse(o=>{if(o.material)o.material.clippingPlanes=p.clip});p.obj.add(p.piece)}
+function setPieceMesh(p){if(p.piece)p.obj.remove(p.piece);p.piece=makePiece(p.rank,p.color,isMe(p));p.piece.traverse(o=>{if(o.material)o.material.clippingPlanes=p.clip});p.obj.add(p.piece)}
 function makePlayer(i,hname){
   const sk=outG||i<8?0:1;
   const p={id:i,name:hname!=null?hname:NAMES[i],color:COLS[i],human:hname!=null,rank:0,c:0,b:sk,cohort:sk,alive:true,kills:0,place:0,obj:new THREE.Group(),
@@ -464,7 +557,7 @@ function dock(){
     if(mode==='move')t=sel.move!=null?`Mossa scelta. Premi Pronto o aspetta il tempo.`:topOn?`Tocca una casella verde per muoverti. Quelle oltre il bordo sono sulle facce vicine, aperte sul piano. ${stay}`:`Tocca una casella verde per muoverti: le mosse continuano sulle facce vicine. ${stay}`;
     else t=sel.bomb!=null?`Bomba piazzata: esplode su chi ci arriva${outG?'':`, anche tornando da ${active?'fuori':'dentro'}`}.`:'Tocca una casella rossa per piazzare la bomba al posto della mossa.';
     if(king)t+=' Da Re puoi muovere e piazzare insieme.';
-    if(bombFull(h))t+=' Hai già 3 bombe: ne piazzi un’altra quando una esplode.';
+    if(bombFull(h))t+=` Hai già ${DF.cap} bombe: ne piazzi un’altra quando una esplode.`;
     if(nextTw&&inSlice(sel.move!=null?sel.move:h.c,nextTw))t+=' Attento: sarai sullo strato giallo che ruota.';
   }
   $('hint').textContent=t;
@@ -551,14 +644,32 @@ function promote(p){
 
 /* duel: rock paper scissors. Bots pick with rng; people pick on their own screen and the host relays it to everyone. */
 const RPS=['Sasso','Carta','Forbici'];
+/* the three figures, drawn so the duel reads without words: a grey stone, a white sheet, red-handled scissors */
+const FIG=[
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="86" rx="32" ry="6" fill="rgba(0,0,0,.18)"/><path d="M16 64C10 50 20 32 36 27c10-10 28-8 36 2 14 4 20 22 12 36-6 14-26 18-40 16-14 0-24-6-28-17z" fill="#8e909a" stroke="#1d1c1a" stroke-width="4" stroke-linejoin="round"/><path d="M32 40c6-6 16-7 22-4" stroke="#cfd1d8" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M60 48l7 9-5 9M40 64l8 4" stroke="#1d1c1a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(-7 50 50)"><path d="M24 12h40l14 14v62H24z" fill="#fbfaf4" stroke="#1d1c1a" stroke-width="4" stroke-linejoin="round"/><path d="M64 12v14h14" fill="#e2ddcc" stroke="#1d1c1a" stroke-width="4" stroke-linejoin="round"/><path d="M33 40h36M33 52h36M33 64h36M33 76h22" stroke="#8fa0c8" stroke-width="4" stroke-linecap="round"/></g></svg>`,
+  `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M49 55L19 9l10-3 27 44z" fill="#dfe3ea" stroke="#1d1c1a" stroke-width="3.5" stroke-linejoin="round"/><path d="M51 55L81 9l-10-3-27 44z" fill="#dfe3ea" stroke="#1d1c1a" stroke-width="3.5" stroke-linejoin="round"/><g fill="none" stroke-linecap="round"><path d="M47 58L37 70M53 58l10 12" stroke="#1d1c1a" stroke-width="12"/><circle cx="31" cy="79" r="11" stroke="#1d1c1a" stroke-width="12"/><circle cx="69" cy="79" r="11" stroke="#1d1c1a" stroke-width="12"/><path d="M47 58L37 70M53 58l10 12" stroke="#e0473c" stroke-width="6"/><circle cx="31" cy="79" r="11" stroke="#e0473c" stroke-width="6"/><circle cx="69" cy="79" r="11" stroke="#e0473c" stroke-width="6"/></g><circle cx="50" cy="55" r="4.5" fill="#1d1c1a"/></svg>`];
 let duelPick=null;
-document.querySelectorAll('.rps button').forEach(b=>b.addEventListener('click',()=>duelPick&&duelPick(+b.dataset.i)));
+document.querySelectorAll('.rps button').forEach(b=>{const i=+b.dataset.i;b.innerHTML=FIG[i]+`<span>${RPS[i]}</span>`;b.addEventListener('click',()=>duelPick&&duelPick(i))});
+/* the face-off: your figure on the left, theirs on the right (? while unknown); cls = 'win' | 'lose' | 'tie' for you */
+function setVs(mine,their,cls,opp){
+  const fig=(el,i,wait)=>{const f=el.querySelector('.fig');f.innerHTML=i==null?'?':FIG[i];f.classList.toggle('wait',!!wait)};
+  fig($('vsMe'),mine,mine==null);fig($('vsThem'),their,mine!=null&&their==null);$('vsName').textContent=opp.name;
+  $('vsMe').className=cls||'';$('vsThem').className=cls==='win'?'lose':cls==='lose'?'win':cls||'';
+  $('vsMid').textContent=cls==='tie'?'=':'VS';
+}
+function duelBar(ms){
+  const b=$('duelBar');$('duelBarBox').hidden=!ms;b.style.transition='none';b.style.width='100%';
+  if(ms){void b.offsetWidth;b.style.transition=`width ${ms}ms linear`;b.style.width='0%'}
+}
 function overlayPick(opp,pre){
   return new Promise(res=>{
     $('duelOv').hidden=false;$('duelTitle').textContent=`${RANKS[opp.rank]} contro ${RANKS[opp.rank]}`;
     $('duelMsg').textContent=`${pre}Scegli entro 6 secondi.`;
+    setVs(null,null,'',opp);$('rpsBtns').hidden=false;duelBar(6000);
     let done=false;
-    const go=i=>{if(done)return;done=true;clearTimeout(t);duelPick=null;$('duelMsg').textContent=`Hai scelto ${RPS[i]}.`+(opp.human&&net!=='solo'?` Aspetto ${opp.name}…`:'');res(i)};
+    const go=i=>{if(done)return;done=true;clearTimeout(t);duelPick=null;$('rpsBtns').hidden=true;duelBar(0);setVs(i,null,'',opp);
+      $('duelMsg').textContent=`Hai scelto ${RPS[i]}.`+(opp.human&&net!=='solo'?` Aspetto ${opp.name}…`:'');res(i)};
     const t=setTimeout(()=>go(Math.floor(Math.random()*3)),6000);duelPick=go;
   });
 }
@@ -576,10 +687,13 @@ async function duel(a,b){
   let pre=`Stessa casella di ${(loc===a?b:a).name}. `;
   for(let r=0;;r++){
     const[pa,pb]=await Promise.all([getPick(a,b,`${id}.${r}.${a.id}`,pre),getPick(b,a,`${id}.${r}.${b.id}`,pre)]);
-    if(pa===pb){pre=`${RPS[pa]} contro ${RPS[pb]}: pari, di nuovo. `;continue}
+    if(pa===pb){pre=`${RPS[pa]} contro ${RPS[pb]}: pari, di nuovo. `;
+      if(loc){setVs(pa,pb,'tie',loc===a?b:a);$('rpsBtns').hidden=true;$('duelMsg').textContent=`Pari: ${RPS[pa]} contro ${RPS[pb]}. Di nuovo!`;await sleep(1000)}
+      continue}
     const aw=(pa-pb+3)%3===1;
     if(loc){const mine=loc===a?pa:pb,their=loc===a?pb:pa,win=(loc===a)===aw;
-      $('duelOv').hidden=false;$('duelMsg').textContent=`${RPS[mine]} contro ${RPS[their]}: ${win?'hai vinto':'hai perso'}.`;await sleep(1100);$('duelOv').hidden=true}
+      $('duelOv').hidden=false;$('rpsBtns').hidden=true;duelBar(0);setVs(mine,their,win?'win':'lose',loc===a?b:a);
+      $('duelMsg').textContent=`${RPS[mine]} contro ${RPS[their]}: ${win?'hai vinto':'hai perso'}.`;await sleep(1500);$('duelOv').hidden=true}
     return aw;
   }
 }
@@ -658,14 +772,15 @@ function arcArrow(R,tube){
 }
 function showTwist(tw){
   while(twistViz.children.length)twistViz.remove(twistViz.children[0]);
-  twTiles.forEach(t=>{t.top.emissive.setRGB(0,0,0);t.bot.emissive.setRGB(0,0,0)});twTiles=[];
+  twTiles.forEach(t=>{t.top.emissive.set(theme==='ink'?'#ffffff':'#000000');t.bot.emissive.setRGB(0,0,0)});twTiles=[];
   if(!tw)return;
   twTiles=tiles.filter(t=>inSlice(t.cell,tw));
   const G=new THREE.Group();G.position.setComponent(tw.ax,(tw.L-C0)*C);
   if(tw.ax===0)G.rotation.y=Math.PI/2;if(tw.ax===1)G.rotation.x=-Math.PI/2;
   const F=new THREE.Group();if(tw.d<0)F.rotation.x=Math.PI;
-  twArrows=[arcArrow(HALF*1.5,.14),arcArrow(HALF*.78,.07)];
-  F.add(...twArrows);G.add(F);twistViz.add(G);
+  /* "Rotazione a sorpresa": the layer glows, the direction stays secret */
+  twArrows=!DF.arrow?[]:[arcArrow(HALF*1.5,.14),arcArrow(HALF*.78,.07)];
+  if(twArrows.length)F.add(...twArrows);G.add(F);twistViz.add(G);
 }
 async function doTwist(tw){
   const perm=twistPerm(tw),objs=[];
@@ -929,8 +1044,9 @@ function pickZone(z){
 function zoneText(){
   const h=human(),mates=players.filter(p=>p!==h&&p.cohort===h.cohort),hum=mates.filter(p=>p.human).length,far=NP-1-mates.length;
   $('viewRule').hidden=viewMode!=='top';$('wallRule').hidden=outG;$('outRule').hidden=!outG;$('atkRule').hidden=!atkG;
-  const XRT={lim:'massimo 3 bombe a testa',back:'niente passi indietro',force:'obbligo di agire',swap:'bomba su bomba: è di chi la piazza per ultimo',path:'le bombe esplodono anche se ci passi sopra'};
-  const xa=XR.filter(k=>R[k]);$('xrRule').hidden=!xa.length;$('xrRule').textContent='Regole extra: '+xa.map(k=>XRT[k]).join('; ')+'.';
+  const XRT={back:'niente passi indietro',force:'obbligo di agire',swap:'bomba su bomba: è di chi la piazza per ultimo',path:'le bombe esplodono anche se ci passi sopra'};
+  const xa=XR.filter(k=>R[k]);$('xrRule').hidden=false;
+  $('xrRule').textContent=`Difficoltà ${DF.name}: `+DIFFTXT[diff]+(xa.length?' Regole extra: '+xa.map(k=>XRT[k]).join('; ')+'.':'');
   const with_=`${hum?`${hum} ${hum>1?'giocatori':'giocatore'} e `:''}${mates.length-hum} bot`;
   $('zoneTxt').textContent=`Tocca una faccia: la casella esatta è a sorte, mai occupata. Il tuo pezzo ha l'anello bianco alla base. `+
     (outG?`Si gioca solo fuori: sei sulla stessa superficie di ${with_}, e vi vedete tutti.`
@@ -973,7 +1089,7 @@ canvas.addEventListener('pointerup',e=>{
 
 /* game setup: same seed and roster on every client */
 function startGame(seed,roster){
-  gid++;chain=Promise.resolve();seedS=seed|0;duelN=0;picks.clear();waiters.clear();duelPick=null;outG=gameMode==='out';atkG=atkMode==='atk';R=cleanRules(rules);
+  gid++;chain=Promise.resolve();seedS=seed|0;duelN=0;picks.clear();waiters.clear();duelPick=null;outG=gameMode==='out';atkG=atkMode==='atk';R=cleanRules(rules);DF=DIFF[diff];
   players.forEach(p=>p.obj.parent&&p.obj.parent.remove(p.obj));
   bombs.forEach(B=>B.forEach(bm=>scene.remove(bm.mesh)));bombs=[new Map(),new Map()];clearMarkers();
   tiles.forEach(t=>{t.cell=t.home;placeTile(t)});nextTw=null;showTwist(null);
@@ -1010,7 +1126,7 @@ function sendPick(k,i){if(net==='host')hostPick(k,i);else send({t:'pick',k,i})}
 function onMsg(m){
   if(!m||typeof m!=='object')return;
   if(m.t==='lobby')showRoom(m);
-  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';rules=cleanRules(m.rules);viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
+  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';rules=cleanRules(m.rules);diff=cleanDiff(m.diff);viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
   else if(m.t==='zones')queue(()=>launch(m));
   else if(m.t==='acts')queue(()=>resolve(m));
   else if(m.t==='pick'){if(!picks.has(m.k)){picks.set(m.k,m.i);const w=waiters.get(m.k);if(w){waiters.delete(m.k);w(m.i)}}}
@@ -1037,7 +1153,7 @@ function freeSlot(){for(let i=1;i<NP;i++)if(!members.has(i)&&!inGame.has(i))retu
 function sendLobby(){
   const list=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   const playing=inGame.size>0&&phase!=='over';
-  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,game:gameMode,atk:atkMode,rules,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
+  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,game:gameMode,atk:atkMode,rules,diff,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
 }
 function hostRecv(c,d){
   c.seen=Date.now();
@@ -1080,7 +1196,7 @@ function hostStart(){
   const roster=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   inGame=new Set(roster.map(r=>r.slot));
   const seed=newSeed();
-  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,game:gameMode,atk:atkMode,rules,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
+  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,game:gameMode,atk:atkMode,rules,diff,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
   hostCollect('zone','zone'+gameNo,roster.map(r=>r.slot),25000);
 }
 
@@ -1124,7 +1240,7 @@ function showRoom(m){
     dot.className='dot';dot.style.background=COLS[x.slot]||'#fff';n.textContent=x.name;sm.textContent=[x.slot===0?'host':'',x.slot===m.you?'tu':''].filter(Boolean).join(' · ');
     li.append(dot,n,sm);ul.appendChild(li)});
   $('bStart').hidden=net!=='host';
-  if(net==='guest'){gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';rules=cleanRules(m.rules);viewMode=m.view==='top'?'top':'free'}
+  if(net==='guest'){gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';rules=cleanRules(m.rules);diff=cleanDiff(m.diff);viewMode=m.view==='top'?'top':'free'}
   optsUI();
   if(net==='host'&&phase==='menu')lobStatus(`${m.list.length} di ${NP} giocatori. I posti vuoti li prendono i bot.`);
   if(net==='guest'&&phase==='menu')lobStatus(m.playing?'Partita in corso: entri dalla prossima.':"Aspetta che l'host inizi la partita.");
@@ -1132,7 +1248,7 @@ function showRoom(m){
 function leave(stay){
   leaving=true;try{peer&&peer.destroy()}catch(e){}
   peer=null;conn=null;members.clear();inGame=new Set();net='solo';
-  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;gameMode=savedGame();atkMode=savedAtk();rules=savedRules();viewMode=savedView();optsUI();return}
+  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;gameMode=savedGame();atkMode=savedAtk();rules=savedRules();diff=savedDiff();viewMode=savedView();optsUI();return}
   location.href=location.pathname;
 }
 $('bSolo').addEventListener('click',()=>{net='solo';me=0;soloRoster=[{slot:0,name:'Tu'}];startGame(newSeed(),soloRoster)});
@@ -1146,18 +1262,25 @@ try{$('inName').value=localStorage.getItem('cubo-name')||localStorage.getItem('c
 /* game and view choices: in a room the host's choices hold for everyone. The game choice changes the simulation
    (it travels in the 'start' message); the view only changes what each screen shows. A guest sees them locked. */
 const GAMETXT={both:'Un gruppo fuori e uno dentro: a ogni turno attraversate la parete e non vi vedete mai.',out:'Tutti fuori, sulla stessa superficie: niente parete da attraversare, vi vedete tutti.'};
+const DIFFTXT={base:'Bombe senza limite, la freccia mostra il verso della rotazione.',mid:'Massimo 6 bombe a testa, la freccia mostra il verso della rotazione.',exp:'Massimo 3 bombe a testa e niente freccia: il verso della rotazione è una sorpresa.'};
 const ATKTXT={rank:'',atk:'Chi arriva su un pezzo fermo lo mangia, anche se è di grado più alto.'};
 const VIEWTXT={free:'Vedi tutto il cubo e lo giri come vuoi.',top:'Vedi solo la tua faccia, dall’alto: dei pezzi sulle facce vicine spuntano solo le teste.'};
 function optsUI(){
   const guest=net==='guest'&&!$('lobRoom').hidden;
-  for(const[id,v]of[['gameSeg',gameMode],['atkSeg',atkMode],['viewSeg',viewMode]])
+  for(const[id,v]of[['diffSeg',diff],['gameSeg',gameMode],['atkSeg',atkMode],['viewSeg',viewMode]])
     document.querySelectorAll(`#${id} button`).forEach(b=>{b.setAttribute('aria-checked',b.dataset.v===v);b.disabled=guest});
   const xs=document.querySelectorAll('#xrBox input');xs.forEach(x=>{x.checked=rules[x.dataset.r];x.disabled=guest});
   const xn=XR.filter(k=>rules[k]).length;$('xrN').textContent=xn?`(${xn} attive)`:'';
-  $('viewNote').textContent=(guest?'Scelte dall’host. ':'')+GAMETXT[gameMode]+' '+(ATKTXT[atkMode]?ATKTXT[atkMode]+' ':'')+VIEWTXT[viewMode];
+  $('viewNote').textContent=(guest?'Scelte dall’host. ':'')+DIFFTXT[diff]+' '+GAMETXT[gameMode]+' '+(ATKTXT[atkMode]?ATKTXT[atkMode]+' ':'')+VIEWTXT[viewMode];
 }
 function optPick(set){return b=>b.addEventListener('click',()=>{if(net==='guest')return;set(b.dataset.v);optsUI();if(net==='host')sendLobby()})}
 document.querySelectorAll('#gameSeg button').forEach(optPick(v=>{gameMode=v==='out'?'out':'both';try{localStorage.setItem('cubo-game',gameMode)}catch(e){}}));
+function themeUI(){document.querySelectorAll('#themeSeg button').forEach(b=>b.setAttribute('aria-checked',b.dataset.v===theme))}
+document.querySelectorAll('#themeSeg button').forEach(b=>b.addEventListener('click',()=>{
+  theme=b.dataset.v==='ink'?'ink':'night';try{localStorage.setItem('cubo-theme',theme)}catch(e){}themeUI();applyTheme();
+}));
+themeUI();applyTheme();
+document.querySelectorAll('#diffSeg button').forEach(optPick(v=>{diff=cleanDiff(v);try{localStorage.setItem('cubo-diff',diff)}catch(e){}}));
 document.querySelectorAll('#atkSeg button').forEach(optPick(v=>{atkMode=v==='atk'?'atk':'rank';try{localStorage.setItem('cubo-atk',atkMode)}catch(e){}}));
 document.querySelectorAll('#xrBox input').forEach(x=>x.addEventListener('change',()=>{
   if(net==='guest'){x.checked=rules[x.dataset.r];return}
@@ -1183,7 +1306,7 @@ function loop(now){
   lastFrame=performance.now();tick(now);
   bombs.forEach(B=>B.forEach(bm=>{bm.mesh.children[2].scale.setScalar(1+.35*Math.sin(now/120))}));
   const pz=1+.08*Math.sin(now/220);mk.children.forEach(m=>{if(m.userData.pulse)m.scale.setScalar(pz)});
-  const gl=.22+.16*Math.sin(now/260);twTiles.forEach(t=>{t.top.emissive.setRGB(gl,gl*.8,0);t.bot.emissive.setRGB(gl,gl*.8,0)});
+  const gl=.22+.16*Math.sin(now/260);twTiles.forEach(t=>{if(theme==='ink')t.top.emissive.setRGB(1,1-gl*.5,Math.max(0,1-gl*3.2));else t.top.emissive.setRGB(gl,gl*.8,0);t.bot.emissive.setRGB(gl,gl*.8,0)});
   updateTopVis();
   if(twArrows.length){twArrows[0].visible=!topOn||!topB;twArrows[1].visible=!topOn||!!topB}
   if(topOn){if(!camAnim)topApply()}

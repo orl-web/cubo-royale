@@ -40,17 +40,36 @@ Nel menu si sceglie la versione. Online decide l'host.
 - **Vince il grado:** la regola sopra.
 - **Chi attacca mangia:** se arrivi su un pezzo rimasto fermo lo mangi, qualunque sia il suo grado: un Pedone può mangiare un Cavallo che non si è mosso, anche se il Cavallo ha piazzato una bomba. Se due o più pezzi arrivano insieme sulla stessa casella, tra loro vale il grado (e la morra a pari grado), e chi vince mangia anche quelli fermi. Online decide l'host.
 
+## Difficoltà
+
+Nel menu, prima delle altre scelte. Online decide l'host.
+
+- **Base:** bombe senza limite, la freccia mostra il verso della rotazione.
+- **Medio:** massimo 6 bombe vive a testa, con la freccia.
+- **Esperto:** massimo 3 bombe vive a testa e niente freccia: lo strato che girerà si illumina, ma il verso lo scopri solo a fine turno.
+
+Quando una tua bomba esplode, puoi piazzarne un'altra.
+
 ## Regole extra
 
 Nel menu, sotto "Regole extra", si accendono una per una. Online decide l'host.
 
-- **Massimo 3 bombe a testa:** quando una esplode ne puoi piazzare un'altra.
 - **Niente passi indietro:** non puoi arrivare sulle caselle della tua ultima mossa (quella da cui sei partito e quelle attraversate).
 - **Obbligo di agire:** devi muoverti o piazzare una bomba; se non scegli, ti muovi a caso.
 - **Bomba su bomba:** se piazzi una bomba dove ce n'è già una, diventa tua.
 - **Bombe sul percorso:** una bomba su una casella che attraversi esplode e ti ferma lì. Il Cavallo salta, quindi solo la casella d'arrivo conta.
 
+
 Le bombe esplodono anche su chi le ha piazzate: questa è già la regola base.
+
+## Colori
+
+Ognuno sceglie i suoi colori nel menu, anche online.
+
+- **Notte:** facce colorate nel buio.
+- **Scacchi disegnati:** scacchiera in bianco e nero disegnata a mano su carta. Il tuo pezzo è bianco, gli altri neri; la base colorata dice di chi è ciascun pezzo.
+
+La morra cinese si gioca toccando le figure di sasso, carta e forbici. Il risultato si capisce senza leggere: la tua figura a sinistra, quella dell'avversario a destra; chi vince è cerchiato di verde, chi perde sbiadisce in rosso, il pareggio è in giallo.
 
 ## Visuale
 
