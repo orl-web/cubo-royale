@@ -46,7 +46,7 @@ Nel menu, prima delle altre scelte. Online decide l'host.
 
 - **Base:** bombe senza limite, la freccia mostra il verso della rotazione.
 - **Medio:** massimo 6 bombe vive a testa, con la freccia.
-- **Esperto:** massimo 3 bombe vive a testa e niente freccia: lo strato che girerà si illumina, ma il verso lo scopri solo a fine turno.
+- **Esperto:** massimo 3 bombe vive a testa, e la rotazione è una sorpresa: nessuno strato evidenziato, nessuna freccia, nessun avviso. Lo scopri solo quando gira.
 
 Quando una tua bomba esplode, puoi piazzarne un'altra.
 

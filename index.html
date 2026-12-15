@@ -231,7 +231,7 @@ body.ink input{background:#fffdf6;color:#1d1c1a}
       <svg viewBox="0 0 240 180" id="zoneSvg" aria-label="Le sei facce del cubo, aperte"></svg>
       <ul class="rules">
         <li>Tutti agiscono insieme, a tempo: <b>muovi</b> con le mosse degli scacchi o <b>piazza una bomba</b> dove potresti arrivare. Le mosse <b>passano oltre gli spigoli</b> sulle facce vicine: Torre, Alfiere e Regina possono fare il giro del cubo.</li>
-        <li>A fine turno <b>ruota lo strato giallo</b>, come in un cubo magico: pezzi e bombe sopra girano con lui.</li>
+        <li id="twRule">A fine turno <b>ruota lo strato giallo</b>, come in un cubo magico: pezzi e bombe sopra girano con lui.</li>
         <li id="wallRule">Poi tutti <b>attraversano la parete</b>: chi è fuori va dentro e viceversa. Chi sta sulla stessa casella dall'altro lato si scontra nella parete.</li>
         <li id="atkRule" hidden><b>Chi attacca mangia:</b> se arrivi su un pezzo rimasto fermo (anche perché ha piazzato una bomba) lo mangi, qualunque sia il suo grado. Se arrivate insieme, vale il grado.</li>
         <li id="xrRule" hidden></li>
@@ -445,13 +445,13 @@ let atkMode=savedAtk(),atkG=false;
 /* extra rules, ticked in the lobby (online the host's choice), fixed for the game in progress in R:
    lim = at most 3 live bombs each; back = you cannot land on the cells of your last move; force = you must move or
    place a bomb (no choice = a random move, drawn with rnd so every client agrees); swap = a bomb placed on a bomb
-   takes it over; path = bombs on the cells a piece slides through go off too (the Knight jumps over them);
-   hide = the twisting layer still glows, but no arrow shows which way it turns. */
+   takes it over; path = bombs on the cells a piece slides through go off too (the Knight jumps over them). */
 const XR=['back','force','swap','path'];
 /* difficulty, chosen in the lobby (host's choice online), fixed for the game in DF:
-   base = bombs without limit and the twist arrow; mid = at most 6 live bombs each, arrow; exp = at most 3, no arrow
+   base = bombs without limit, the coming twist shown (glowing layer, arrow, label); mid = at most 6 live bombs each,
+   twist shown; exp = at most 3, and nothing tells which layer turns or which way until it moves
    (the layer still glows, the direction is a surprise) */
-const DIFF={base:{cap:Infinity,arrow:true,name:'Base'},mid:{cap:6,arrow:true,name:'Medio'},exp:{cap:3,arrow:false,name:'Esperto'}};
+const DIFF={base:{cap:Infinity,show:true,name:'Base'},mid:{cap:6,show:true,name:'Medio'},exp:{cap:3,show:false,name:'Esperto'}};
 const cleanDiff=v=>DIFF[v]?v:'base';
 const savedDiff=()=>{try{return cleanDiff(localStorage.getItem('cubo-diff'))}catch(e){return'base'}};
 let diff=savedDiff(),DF=DIFF.base;
@@ -528,7 +528,7 @@ let toastT;function toast(t){const el=$('toast');el.textContent=t;el.classList.a
 function hud(){
   $('board').textContent=outG?'Solo fuori':active?'Dentro':'Fuori';$('board').className='pill'+(active?' inner':'');
   $('turn').textContent=turn?`Turno ${turn} · ${turnTime()} s`:'Lancio';
-  $('twist').hidden=!(nextTw&&(phase==='play'||phase==='wait'));
+  $('twist').hidden=!(DF.show&&nextTw&&(phase==='play'||phase==='wait'));
   const pl=$('players');pl.textContent='';
   if(human())[...players].sort((a,b)=>(seen(b)-seen(a))||(b.alive-a.alive)||(b.rank-a.rank)).forEach(p=>{
     const d=document.createElement('div');d.className='pl'+(isMe(p)?' me':'')+(p.alive?'':' dead')+(seen(p)?'':' far')+(p.human&&!isMe(p)?' hum':'');
@@ -558,7 +558,7 @@ function dock(){
     else t=sel.bomb!=null?`Bomba piazzata: esplode su chi ci arriva${outG?'':`, anche tornando da ${active?'fuori':'dentro'}`}.`:'Tocca una casella rossa per piazzare la bomba al posto della mossa.';
     if(king)t+=' Da Re puoi muovere e piazzare insieme.';
     if(bombFull(h))t+=` Hai già ${DF.cap} bombe: ne piazzi un’altra quando una esplode.`;
-    if(nextTw&&inSlice(sel.move!=null?sel.move:h.c,nextTw))t+=' Attento: sarai sullo strato giallo che ruota.';
+    if(DF.show&&nextTw&&inSlice(sel.move!=null?sel.move:h.c,nextTw))t+=' Attento: sarai sullo strato giallo che ruota.';
   }
   $('hint').textContent=t;
 }
@@ -774,12 +774,12 @@ function showTwist(tw){
   while(twistViz.children.length)twistViz.remove(twistViz.children[0]);
   twTiles.forEach(t=>{t.top.emissive.set(theme==='ink'?'#ffffff':'#000000');t.bot.emissive.setRGB(0,0,0)});twTiles=[];
   if(!tw)return;
-  twTiles=tiles.filter(t=>inSlice(t.cell,tw));
+  twTiles=DF.show?tiles.filter(t=>inSlice(t.cell,tw)):[];
   const G=new THREE.Group();G.position.setComponent(tw.ax,(tw.L-C0)*C);
   if(tw.ax===0)G.rotation.y=Math.PI/2;if(tw.ax===1)G.rotation.x=-Math.PI/2;
   const F=new THREE.Group();if(tw.d<0)F.rotation.x=Math.PI;
   /* "Rotazione a sorpresa": the layer glows, the direction stays secret */
-  twArrows=!DF.arrow?[]:[arcArrow(HALF*1.5,.14),arcArrow(HALF*.78,.07)];
+  twArrows=!DF.show?[]:[arcArrow(HALF*1.5,.14),arcArrow(HALF*.78,.07)];
   if(twArrows.length)F.add(...twArrows);G.add(F);twistViz.add(G);
 }
 async function doTwist(tw){
@@ -1044,6 +1044,7 @@ function pickZone(z){
 function zoneText(){
   const h=human(),mates=players.filter(p=>p!==h&&p.cohort===h.cohort),hum=mates.filter(p=>p.human).length,far=NP-1-mates.length;
   $('viewRule').hidden=viewMode!=='top';$('wallRule').hidden=outG;$('outRule').hidden=!outG;$('atkRule').hidden=!atkG;
+  $('twRule').innerHTML=DF.show?'A fine turno <b>ruota lo strato giallo</b>, come in un cubo magico: pezzi e bombe sopra girano con lui.':'A fine turno <b>ruota uno strato a sorpresa</b>, come in un cubo magico: non sai quale né in che verso finché non gira. Pezzi e bombe sopra girano con lui.';
   const XRT={back:'niente passi indietro',force:'obbligo di agire',swap:'bomba su bomba: è di chi la piazza per ultimo',path:'le bombe esplodono anche se ci passi sopra'};
   const xa=XR.filter(k=>R[k]);$('xrRule').hidden=false;
   $('xrRule').textContent=`Difficoltà ${DF.name}: `+DIFFTXT[diff]+(xa.length?' Regole extra: '+xa.map(k=>XRT[k]).join('; ')+'.':'');
@@ -1262,7 +1263,7 @@ try{$('inName').value=localStorage.getItem('cubo-name')||localStorage.getItem('c
 /* game and view choices: in a room the host's choices hold for everyone. The game choice changes the simulation
    (it travels in the 'start' message); the view only changes what each screen shows. A guest sees them locked. */
 const GAMETXT={both:'Un gruppo fuori e uno dentro: a ogni turno attraversate la parete e non vi vedete mai.',out:'Tutti fuori, sulla stessa superficie: niente parete da attraversare, vi vedete tutti.'};
-const DIFFTXT={base:'Bombe senza limite, la freccia mostra il verso della rotazione.',mid:'Massimo 6 bombe a testa, la freccia mostra il verso della rotazione.',exp:'Massimo 3 bombe a testa e niente freccia: il verso della rotazione è una sorpresa.'};
+const DIFFTXT={base:'Bombe senza limite, la freccia mostra il verso della rotazione.',mid:'Massimo 6 bombe a testa, la freccia mostra il verso della rotazione.',exp:'Massimo 3 bombe a testa, e la rotazione è una sorpresa: non vedi quale strato gira né in che verso.'};
 const ATKTXT={rank:'',atk:'Chi arriva su un pezzo fermo lo mangia, anche se è di grado più alto.'};
 const VIEWTXT={free:'Vedi tutto il cubo e lo giri come vuoi.',top:'Vedi solo la tua faccia, dall’alto: dei pezzi sulle facce vicine spuntano solo le teste.'};
 function optsUI(){
