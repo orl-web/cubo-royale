@@ -86,6 +86,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700}
 .seg button[aria-checked=true]{background:var(--ink);color:#10132a}
 .seg button:disabled{cursor:default}
+.xr summary{cursor:pointer;color:var(--ink)}
+.xr label{display:flex;gap:8px;align-items:flex-start;line-height:1.35;cursor:pointer}
+.xr input{all:revert;width:16px;height:16px;flex:none;margin:1px 0 0;accent-color:#5dffa0}
+.xr input:disabled+*,.xr input:disabled{cursor:default}
 .seg button:disabled[aria-checked=false]{opacity:.45}
 #viewNote{font-size:13px}
 #fade{position:fixed;inset:0;z-index:1;background:#0a0c1c;opacity:0;pointer-events:none}
@@ -155,6 +159,13 @@ button{font:inherit;color:inherit;cursor:pointer}
           <button role="radio" data-v="atk" aria-checked="false">Chi attacca mangia</button>
         </div>
       </div>
+      <details class="fld xr" id="xrBox"><summary>Regole extra <span id="xrN"></span></summary>
+        <label><input type="checkbox" data-r="lim"> Massimo 3 bombe a testa: quando una esplode ne puoi piazzare un’altra</label>
+        <label><input type="checkbox" data-r="back"> Niente passi indietro: non puoi tornare sulle caselle della tua ultima mossa</label>
+        <label><input type="checkbox" data-r="force"> Obbligo di agire: muovi o piazzi una bomba, se non scegli ti muovi a caso</label>
+        <label><input type="checkbox" data-r="swap"> Bomba su bomba: chi la piazza per ultimo se la prende</label>
+        <label><input type="checkbox" data-r="path"> Bombe sul percorso: esplodono anche se ci passi sopra (il Cavallo salta)</label>
+      </details>
       <div class="fld">Visuale
         <div class="seg" id="viewSeg" role="radiogroup" aria-label="Visuale">
           <button role="radio" data-v="free" aria-checked="true">Cubo intero</button>
@@ -177,6 +188,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <li>A fine turno <b>ruota lo strato giallo</b>, come in un cubo magico: pezzi e bombe sopra girano con lui.</li>
         <li id="wallRule">Poi tutti <b>attraversano la parete</b>: chi è fuori va dentro e viceversa. Chi sta sulla stessa casella dall'altro lato si scontra nella parete.</li>
         <li id="atkRule" hidden><b>Chi attacca mangia:</b> se arrivi su un pezzo rimasto fermo (anche perché ha piazzato una bomba) lo mangi, qualunque sia il suo grado. Se arrivate insieme, vale il grado.</li>
+        <li id="xrRule" hidden></li>
         <li id="outRule" hidden>Si gioca <b>solo fuori</b>: niente parete da attraversare, siete tutti sulla stessa superficie e vi vedete tutti.</li>
         <li>Due pezzi sulla stessa casella: vince il grado più alto; a pari grado, morra cinese. Ogni eliminazione ti fa salire: Pedone, Cavallo, Alfiere, Torre, Regina, Re. Il Re resiste alle bombe e muove e piazza nello stesso turno.</li>
         <li id="viewRule" hidden><b>Visuale dall'alto:</b> vedi solo la tua faccia. Dei pezzi sulle facce vicine spuntano solo le teste; le caselle oltre il bordo sono le facce vicine, aperte come su un foglio.</li>
@@ -345,6 +357,16 @@ let gameMode=savedGame(),outG=false;
    atkMode is the menu choice; atkG is fixed for the game in progress. p.mv = the piece moved this turn. */
 const savedAtk=()=>{try{return localStorage.getItem('cubo-atk')==='atk'?'atk':'rank'}catch(e){return'rank'}};
 let atkMode=savedAtk(),atkG=false;
+/* extra rules, ticked in the lobby (online the host's choice), fixed for the game in progress in R:
+   lim = at most 3 live bombs each; back = you cannot land on the cells of your last move; force = you must move or
+   place a bomb (no choice = a random move, drawn with rnd so every client agrees); swap = a bomb placed on a bomb
+   takes it over; path = bombs on the cells a piece slides through go off too (the Knight jumps over them). */
+const XR=['lim','back','force','swap','path'];
+function cleanRules(o){const r={};XR.forEach(k=>r[k]=!!(o&&o[k]));return r}
+const savedRules=()=>{try{return cleanRules(JSON.parse(localStorage.getItem('cubo-rules')||'{}'))}catch(e){return cleanRules({})}};
+let rules=savedRules(),R=cleanRules({});
+const bombsOf=p=>{let n=0;bombs.forEach(B=>B.forEach(bm=>{if(bm.owner===p.id)n++}));return n};
+const bombFull=p=>R.lim&&bombsOf(p)>=3;
 let viewMode=savedView(),topOn=false,topF=null,topB=0,topDist=17,camAnim=false,reachMap=new Map(),hits=[];
 const topUp=new THREE.Vector3(0,1,0);
 const picks=new Map(),waiters=new Map();
@@ -390,13 +412,16 @@ function moves(pl,occ){
   if(pl.rank===3)slideO();
   if(pl.rank===4){slideO();slideD()}
   if(pl.rank===5){orth1();diag1()}
+  if(R.back&&pl.trail)pl.trail.forEach(c=>out.delete(c));
   return out;
 }
 /* a person's choice, checked the same way on every client (it may come from the network) */
 function legal(p,a,occ){
   a=a||{};const ok=moves(p,occ);
   const f=c=>Number.isInteger(c)&&ok.has(c)?c:null;
-  const mv=f(a.move);let bb=f(a.bomb);if(p.rank<5&&mv!=null&&bb!=null)bb=null;
+  let mv=f(a.move),bb=f(a.bomb);if(p.rank<5&&mv!=null&&bb!=null)bb=null;
+  if(bb!=null&&bombFull(p))bb=null;
+  if(R.force&&mv==null&&bb==null&&ok.size){const k=[...ok.keys()];mv=k[rnd(k.length)]}
   return {move:mv,bomb:bb};
 }
 
@@ -426,6 +451,7 @@ function dock(){
   const h=human(),can=phase==='play'&&h&&h.alive;
   $('bMove').setAttribute('aria-pressed',mode==='move');$('bBomb').setAttribute('aria-pressed',mode==='bomb');
   ['bMove','bBomb','bGo'].forEach(id=>$(id).disabled=!can);
+  if(can&&bombFull(h)&&mode!=='bomb')$('bBomb').disabled=true;
   let t='Scegli la faccia di lancio.';
   if(phase==='menu')t='Scegli come giocare.';
   else if(phase==='zwait')t='Aspetto che tutti scelgano la faccia…';
@@ -434,9 +460,11 @@ function dock(){
   else if(phase==='wait')t='Pronto. Aspetto le mosse degli altri giocatori…';
   else if(can){
     const king=h.rank===5;
-    if(mode==='move')t=sel.move!=null?'Mossa scelta. Premi Pronto o aspetta il tempo.':topOn?'Tocca una casella verde per muoverti. Quelle oltre il bordo sono sulle facce vicine, aperte sul piano. Se non scegli, resti fermo.':'Tocca una casella verde per muoverti: le mosse continuano sulle facce vicine. Se non scegli, resti fermo.';
+    const stay=R.force?'Devi muoverti o piazzare una bomba: se non scegli, ti muovi a caso.':'Se non scegli, resti fermo.';
+    if(mode==='move')t=sel.move!=null?`Mossa scelta. Premi Pronto o aspetta il tempo.`:topOn?`Tocca una casella verde per muoverti. Quelle oltre il bordo sono sulle facce vicine, aperte sul piano. ${stay}`:`Tocca una casella verde per muoverti: le mosse continuano sulle facce vicine. ${stay}`;
     else t=sel.bomb!=null?`Bomba piazzata: esplode su chi ci arriva${outG?'':`, anche tornando da ${active?'fuori':'dentro'}`}.`:'Tocca una casella rossa per piazzare la bomba al posto della mossa.';
     if(king)t+=' Da Re puoi muovere e piazzare insieme.';
+    if(bombFull(h))t+=' Hai già 3 bombe: ne piazzi un’altra quando una esplode.';
     if(nextTw&&inSlice(sel.move!=null?sel.move:h.c,nextTw))t+=' Attento: sarai sullo strato giallo che ruota.';
   }
   $('hint').textContent=t;
@@ -476,7 +504,13 @@ function showMarkers(){
 
 /* bombs: invisible to everyone but the owner */
 function placeBomb(b,c,p){
-  if(bombs[b].has(c))return;
+  const old=bombs[b].get(c);
+  if(old){
+    if(!R.swap||old.owner===p.id)return;
+    if(isMe(players[old.owner]))log('Una tua bomba è passata a un altro giocatore.');
+    old.owner=p.id;old.mesh.visible=isMe(p);if(isMe(p))log('Sulla casella c’era già una bomba: ora è tua.');
+    return;
+  }
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.SphereGeometry(.32,18,12),new THREE.MeshStandardMaterial({color:'#1b1b24',roughness:.3}));body.position.y=.32;
   const spark=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),new THREE.MeshBasicMaterial({color:'#ff4d3d'}));spark.position.y=.72;
@@ -578,11 +612,12 @@ async function checkBombs(b){
 
 /* bots */
 function botDecide(p,occ){
-  const mv=[...moves(p,occ).keys()],foes=alive().filter(e=>e!==p&&e.b===p.b),B=bombs[p.b],O=bombs[1-p.b];
+  const mvM=moves(p,occ),mv=[...mvM.keys()],foes=alive().filter(e=>e!==p&&e.b===p.b),B=bombs[p.b],O=bombs[1-p.b];
   const rc=new Map(foes.map(e=>[e,new Set(moves(e,occ).keys())]));
   let best=p.c,bs=-1e9;
-  for(const c of[p.c].concat(mv)){
+  for(const c of(R.force&&mv.length?mv:[p.c].concat(mv))){
     let sc=rng()*4;
+    if(R.path&&p.rank!==1&&p.rank<5&&c!==p.c&&mvM.get(c).path.slice(0,-1).some(x=>B.get(x)?.owner===p.id))sc-=150;
     if(p.rank<5){if(B.get(c)?.owner===p.id)sc-=200;if(O.get(c)?.owner===p.id)sc-=150}
     const o=occ.get(c);if(o&&o!==p)sc+=atkG?25:o.rank<p.rank?40:o.rank===p.rank?6:-80;
     for(const e of foes){const hit=rc.get(e).has(c)||e.c===c;
@@ -593,7 +628,7 @@ function botDecide(p,occ){
   const act={move:best===p.c?null:best,bomb:null};
   const near=foes.some(e=>cd(p.c,e.c)<=3);
   const want=p.rank===5?rng()<.6:(bs<8&&rng()<(near?.45:.15));
-  if(want){
+  if(want&&!bombFull(p)){
     const cand=mv.filter(c=>!B.has(c)&&c!==act.move);
     if(cand.length){
       const score=c=>Math.min(...foes.map(e=>cd(c,e.c)))+rng();
@@ -643,7 +678,7 @@ async function doTwist(tw){
   const axis=new THREE.Vector3(...unit(tw.ax)),q=new THREE.Quaternion();
   await tween(900,k=>{q.setFromAxisAngle(axis,tw.d*Math.PI/2*ease(k));objs.forEach((o,i)=>{o.position.copy(base[i][0]).applyQuaternion(q);o.quaternion.copy(q).multiply(base[i][1])})});
   tiles.forEach(t=>{t.cell=perm[t.cell];placeTile(t)});
-  players.forEach(p=>{if(p.alive&&inSlice(p.c,tw)){p.c=perm[p.c];place(p.obj,p.c,p.b)}});
+  players.forEach(p=>{if(p.alive&&inSlice(p.c,tw)){p.c=perm[p.c];place(p.obj,p.c,p.b)}if(p.trail)p.trail=p.trail.map(c=>perm[c])});
   bombs=bombs.map((B,b)=>new Map([...B].map(([c,bm])=>{const n=perm[c];place(bm.mesh,n,b);return[n,bm]})));
   showTwist(null);
 }
@@ -778,9 +813,12 @@ async function resolve(m){
   const occs=[occMap(0),occMap(1)],acts=new Map(),A=m.acts||{};
   for(const p of alive())acts.set(p,p.human?legal(p,A[p.id],occs[p.b]):botDecide(p,occs[p.b]));
   await Promise.all(alive().map(p=>{
-    const a=acts.get(p);if(a.move==null)return null;
-    const path=(moves(p,occs[p.b]).get(a.move)||{path:[a.move]}).path;
-    const pr=moveAnim(p,path,p.rank===1?2.2:.35);p.c=a.move;p.mv=true;return pr;
+    const a=acts.get(p),from=p.c;if(a.move==null){p.trail=null;return null}
+    let path=(moves(p,occs[p.b]).get(a.move)||{path:[a.move]}).path;
+    /* bombs along the way: the piece stops on the first one and checkBombs sets it off (a Knight jumps) */
+    if(R.path&&p.rank!==1){const k=path.findIndex(c=>bombs[p.b].has(c));if(k>=0)path=path.slice(0,k+1)}
+    p.trail=[from,...path.slice(0,-1)];
+    const pr=moveAnim(p,path,p.rank===1?2.2:.35);p.c=path[path.length-1];p.mv=true;return pr;
   }));
   if(g!==gid)return;
   await topSync();
@@ -891,6 +929,8 @@ function pickZone(z){
 function zoneText(){
   const h=human(),mates=players.filter(p=>p!==h&&p.cohort===h.cohort),hum=mates.filter(p=>p.human).length,far=NP-1-mates.length;
   $('viewRule').hidden=viewMode!=='top';$('wallRule').hidden=outG;$('outRule').hidden=!outG;$('atkRule').hidden=!atkG;
+  const XRT={lim:'massimo 3 bombe a testa',back:'niente passi indietro',force:'obbligo di agire',swap:'bomba su bomba: è di chi la piazza per ultimo',path:'le bombe esplodono anche se ci passi sopra'};
+  const xa=XR.filter(k=>R[k]);$('xrRule').hidden=!xa.length;$('xrRule').textContent='Regole extra: '+xa.map(k=>XRT[k]).join('; ')+'.';
   const with_=`${hum?`${hum} ${hum>1?'giocatori':'giocatore'} e `:''}${mates.length-hum} bot`;
   $('zoneTxt').textContent=`Tocca una faccia: la casella esatta è a sorte, mai occupata. Il tuo pezzo ha l'anello bianco alla base. `+
     (outG?`Si gioca solo fuori: sei sulla stessa superficie di ${with_}, e vi vedete tutti.`
@@ -933,7 +973,7 @@ canvas.addEventListener('pointerup',e=>{
 
 /* game setup: same seed and roster on every client */
 function startGame(seed,roster){
-  gid++;chain=Promise.resolve();seedS=seed|0;duelN=0;picks.clear();waiters.clear();duelPick=null;outG=gameMode==='out';atkG=atkMode==='atk';
+  gid++;chain=Promise.resolve();seedS=seed|0;duelN=0;picks.clear();waiters.clear();duelPick=null;outG=gameMode==='out';atkG=atkMode==='atk';R=cleanRules(rules);
   players.forEach(p=>p.obj.parent&&p.obj.parent.remove(p.obj));
   bombs.forEach(B=>B.forEach(bm=>scene.remove(bm.mesh)));bombs=[new Map(),new Map()];clearMarkers();
   tiles.forEach(t=>{t.cell=t.home;placeTile(t)});nextTw=null;showTwist(null);
@@ -970,7 +1010,7 @@ function sendPick(k,i){if(net==='host')hostPick(k,i);else send({t:'pick',k,i})}
 function onMsg(m){
   if(!m||typeof m!=='object')return;
   if(m.t==='lobby')showRoom(m);
-  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
+  else if(m.t==='start'){me=m.you|0;gameNo=m.g|0;gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';rules=cleanRules(m.rules);viewMode=m.view==='top'?'top':'free';startGame(m.seed,m.roster)}
   else if(m.t==='zones')queue(()=>launch(m));
   else if(m.t==='acts')queue(()=>resolve(m));
   else if(m.t==='pick'){if(!picks.has(m.k)){picks.set(m.k,m.i);const w=waiters.get(m.k);if(w){waiters.delete(m.k);w(m.i)}}}
@@ -997,7 +1037,7 @@ function freeSlot(){for(let i=1;i<NP;i++)if(!members.has(i)&&!inGame.has(i))retu
 function sendLobby(){
   const list=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   const playing=inGame.size>0&&phase!=='over';
-  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,game:gameMode,atk:atkMode,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
+  members.forEach((m,slot)=>{const msg={t:'lobby',code:roomCode,list,playing,you:slot,game:gameMode,atk:atkMode,rules,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else showRoom(msg)});
 }
 function hostRecv(c,d){
   c.seen=Date.now();
@@ -1040,7 +1080,7 @@ function hostStart(){
   const roster=[...members].sort((a,b)=>a[0]-b[0]).map(([slot,m])=>({slot,name:m.name}));
   inGame=new Set(roster.map(r=>r.slot));
   const seed=newSeed();
-  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,game:gameMode,atk:atkMode,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
+  members.forEach((m,slot)=>{const msg={t:'start',seed,roster,you:slot,g:gameNo,game:gameMode,atk:atkMode,rules,view:viewMode};if(m.conn){if(m.conn.open)m.conn.send(msg)}else setTimeout(()=>onMsg(msg))});
   hostCollect('zone','zone'+gameNo,roster.map(r=>r.slot),25000);
 }
 
@@ -1084,7 +1124,7 @@ function showRoom(m){
     dot.className='dot';dot.style.background=COLS[x.slot]||'#fff';n.textContent=x.name;sm.textContent=[x.slot===0?'host':'',x.slot===m.you?'tu':''].filter(Boolean).join(' · ');
     li.append(dot,n,sm);ul.appendChild(li)});
   $('bStart').hidden=net!=='host';
-  if(net==='guest'){gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';viewMode=m.view==='top'?'top':'free'}
+  if(net==='guest'){gameMode=m.game==='out'?'out':'both';atkMode=m.atk==='atk'?'atk':'rank';rules=cleanRules(m.rules);viewMode=m.view==='top'?'top':'free'}
   optsUI();
   if(net==='host'&&phase==='menu')lobStatus(`${m.list.length} di ${NP} giocatori. I posti vuoti li prendono i bot.`);
   if(net==='guest'&&phase==='menu')lobStatus(m.playing?'Partita in corso: entri dalla prossima.':"Aspetta che l'host inizi la partita.");
@@ -1092,7 +1132,7 @@ function showRoom(m){
 function leave(stay){
   leaving=true;try{peer&&peer.destroy()}catch(e){}
   peer=null;conn=null;members.clear();inGame=new Set();net='solo';
-  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;gameMode=savedGame();atkMode=savedAtk();viewMode=savedView();optsUI();return}
+  if(stay){$('lobMenu').hidden=false;$('lobRoom').hidden=true;gameMode=savedGame();atkMode=savedAtk();rules=savedRules();viewMode=savedView();optsUI();return}
   location.href=location.pathname;
 }
 $('bSolo').addEventListener('click',()=>{net='solo';me=0;soloRoster=[{slot:0,name:'Tu'}];startGame(newSeed(),soloRoster)});
@@ -1112,11 +1152,18 @@ function optsUI(){
   const guest=net==='guest'&&!$('lobRoom').hidden;
   for(const[id,v]of[['gameSeg',gameMode],['atkSeg',atkMode],['viewSeg',viewMode]])
     document.querySelectorAll(`#${id} button`).forEach(b=>{b.setAttribute('aria-checked',b.dataset.v===v);b.disabled=guest});
+  const xs=document.querySelectorAll('#xrBox input');xs.forEach(x=>{x.checked=rules[x.dataset.r];x.disabled=guest});
+  const xn=XR.filter(k=>rules[k]).length;$('xrN').textContent=xn?`(${xn} attive)`:'';
   $('viewNote').textContent=(guest?'Scelte dall’host. ':'')+GAMETXT[gameMode]+' '+(ATKTXT[atkMode]?ATKTXT[atkMode]+' ':'')+VIEWTXT[viewMode];
 }
 function optPick(set){return b=>b.addEventListener('click',()=>{if(net==='guest')return;set(b.dataset.v);optsUI();if(net==='host')sendLobby()})}
 document.querySelectorAll('#gameSeg button').forEach(optPick(v=>{gameMode=v==='out'?'out':'both';try{localStorage.setItem('cubo-game',gameMode)}catch(e){}}));
 document.querySelectorAll('#atkSeg button').forEach(optPick(v=>{atkMode=v==='atk'?'atk':'rank';try{localStorage.setItem('cubo-atk',atkMode)}catch(e){}}));
+document.querySelectorAll('#xrBox input').forEach(x=>x.addEventListener('change',()=>{
+  if(net==='guest'){x.checked=rules[x.dataset.r];return}
+  rules[x.dataset.r]=x.checked;try{localStorage.setItem('cubo-rules',JSON.stringify(rules))}catch(e){}
+  optsUI();if(net==='host')sendLobby();
+}));
 document.querySelectorAll('#viewSeg button').forEach(optPick(v=>{viewMode=v==='top'?'top':'free';try{localStorage.setItem('cubo-view',viewMode)}catch(e){}}));
 optsUI();
 {const q=new URLSearchParams(location.search).get('stanza');if(q){$('inCode').value=q.toUpperCase().replace(/[^A-Z]/g,'').slice(0,4);lobStatus('Scrivi il tuo nome e premi Entra.')}}

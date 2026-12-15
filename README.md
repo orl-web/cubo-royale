@@ -40,6 +40,18 @@ Nel menu si sceglie la versione. Online decide l'host.
 - **Vince il grado:** la regola sopra.
 - **Chi attacca mangia:** se arrivi su un pezzo rimasto fermo lo mangi, qualunque sia il suo grado: un Pedone può mangiare un Cavallo che non si è mosso, anche se il Cavallo ha piazzato una bomba. Se due o più pezzi arrivano insieme sulla stessa casella, tra loro vale il grado (e la morra a pari grado), e chi vince mangia anche quelli fermi. Online decide l'host.
 
+## Regole extra
+
+Nel menu, sotto "Regole extra", si accendono una per una. Online decide l'host.
+
+- **Massimo 3 bombe a testa:** quando una esplode ne puoi piazzare un'altra.
+- **Niente passi indietro:** non puoi arrivare sulle caselle della tua ultima mossa (quella da cui sei partito e quelle attraversate).
+- **Obbligo di agire:** devi muoverti o piazzare una bomba; se non scegli, ti muovi a caso.
+- **Bomba su bomba:** se piazzi una bomba dove ce n'è già una, diventa tua.
+- **Bombe sul percorso:** una bomba su una casella che attraversi esplode e ti ferma lì. Il Cavallo salta, quindi solo la casella d'arrivo conta.
+
+Le bombe esplodono anche su chi le ha piazzate: questa è già la regola base.
+
 ## Visuale
 
 Nel menu si sceglie come guardare il cubo. Online decide l'host e vale per tutta la stanza.
